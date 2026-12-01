@@ -48,7 +48,7 @@ def clean_mobile(value):
     # Ensure we have at least 8 digits for a mobile number
     digits = ''.join(filter(str.isdigit, value))
     if len(digits) < 8:
-        raise ValueError(f"Mobile number too short at S.no {int(row['S.no'])}: {value}")
+        raise ValueError(f"Mobile number too short in Excel: {value}")
     return digits
 
 def clean_whatsapp(value):

@@ -1009,6 +1009,9 @@ def init_security_tables():
                 )
             """))
             conn.execute(text("""
+                ALTER TABLE monthly_bills ADD COLUMN IF NOT EXISTS generated_at TIMESTAMP DEFAULT NOW()
+            """))
+            conn.execute(text("""
                 CREATE TABLE IF NOT EXISTS audit_logs (
                     log_id SERIAL PRIMARY KEY,
                     actor_name VARCHAR(100) NOT NULL,
