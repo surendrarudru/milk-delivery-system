@@ -695,7 +695,7 @@ def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
             UPDATE monthly_bills
             SET milk_total = :ma, venna_pusa_total = :va,
                 previous_opening_balance = :po, previous_milk_balance = :pm, previous_venna_pusa_balance = :pv,
-                total_amount_due = :td
+                total_amount_due = :td, generated_at = NOW()
             WHERE bill_id = :bid
         """), {"ma": ma, "va": va, "po": po, "pm": pm, "pv": pv, "td": tot_due, "bid": ex.bill_id})
         return ex.bill_id, float(tot_due), "updated"
