@@ -7,7 +7,6 @@ const fmtNum = (val, d = 2) => { const n = Number(val || 0); return Number.isInt
 export function buildTeluguBillHTML({ customer, year, month, days, bill }) {
   const monthName = `${TELUGU_MONTHS[month] || ''} ${year}`
   const lastDay = new Date(year, month, 0).getDate()
-  const _gd = bill?.GeneratedAt ? new Date(bill.GeneratedAt) : new Date(); const reportDate = `${String(_gd.getDate()).padStart(2, '0')}-${String(_gd.getMonth() + 1).padStart(2, '0')}-${_gd.getFullYear()}`
   const firstWeekday = new Date(year, month - 1, 1).getDay()
 
   const dayMap = {}
@@ -101,7 +100,6 @@ export function buildTeluguBillHTML({ customer, year, month, days, bill }) {
       </div>
       <div class="meta-bar">
         <div>కస్టమర్: <span style="font-size:14.5px;font-weight:900;color:#0f172a;">${esc(displayName)} గారు</span> <span class="cust-badge">${esc(customer.CustomerCode)}</span></div>
-        <div>తేదీ: ${esc(reportDate)}</div>
       </div>
       <div class="cal-wrap">
         <div class="week-hdr">${WEEK_DAYS.map(w => `<div>${w}</div>`).join('')}</div>

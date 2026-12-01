@@ -144,26 +144,19 @@ export default function MonthlyBilling() {
     ctx.fillText(`📅 ${teMonthLabel} — నెలవారీ పాల సరఫరా నివేదిక`, 500, 344)
 
     const totalDays = new Date(year, month, 0).getDate()
-    const currentMonthEndStr = getTodayDDMMYYYY()
 
       const pillsY = 379
-      drawRoundedRect(ctx, 36, pillsY, 390, 46, 12, 'rgba(255,253,247,0.92)', '#9ca3af')
-      ctx.fillStyle = '#1f2937'
-      ctx.font = '700 18px "Noto Sans Telugu", sans-serif'
-      ctx.textAlign = 'left'
-      ctx.fillText(`కస్టమర్ : ${cust.CustomerName} గారు`, 50, pillsY + 29)
+    drawRoundedRect(ctx, 36, pillsY, 540, 46, 12, 'rgba(255,253,247,0.92)', '#9ca3af')
+    ctx.fillStyle = '#1f2937'
+    ctx.font = '700 19px "Noto Sans Telugu", sans-serif'
+    ctx.textAlign = 'left'
+    ctx.fillText(`??????? : ${cust.CustomerName} ????`, 54, pillsY + 29)
 
-      drawRoundedRect(ctx, 438, pillsY, 232, 46, 12, 'rgba(255,253,247,0.92)', '#9ca3af')
-      ctx.fillStyle = '#1f2937'
-      ctx.font = '700 18px "Noto Sans Telugu", sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillText(`నెల : ${teMonthLabel}`, 554, pillsY + 29)
-
-      drawRoundedRect(ctx, 682, pillsY, 282, 46, 12, 'rgba(255,253,247,0.92)', '#9ca3af')
-      ctx.fillStyle = '#1f2937'
-      ctx.font = '700 18px "Noto Sans Telugu", sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillText(`రిపోర్ట్ తేదీ : ${currentMonthEndStr}`, 823, pillsY + 29)
+    drawRoundedRect(ctx, 592, pillsY, 372, 46, 12, 'rgba(255,253,247,0.92)', '#9ca3af')
+    ctx.fillStyle = '#1f2937'
+    ctx.font = '700 19px "Noto Sans Telugu", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText(`??? : ${teMonthLabel}`, 778, pillsY + 29)
 
     const gridTop = 437
     const colW = 928 / 7
@@ -319,7 +312,7 @@ export default function MonthlyBilling() {
         <div>
           <h2 style={{ margin: 0 }}>Customer-wise Monthly Bills — {teMonthLabel}</h2>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>
-            Report Date: <strong>{getTodayDDMMYYYY()}</strong> • Preview Telugu bill card or share on WhatsApp
+            Preview Telugu bill card or share on WhatsApp
           </p>
         </div>
 

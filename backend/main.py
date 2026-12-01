@@ -877,7 +877,6 @@ def get_monthly_billing_summary(year: int, month: int):
         return {
             "Year": year,
             "Month": month,
-            "MonthEnd": date(year, month, last_day).strftime("%d-%m-%Y"),
             "Rows": [{**dict(c._mapping), "Bill": bill_map.get(c.CustomerID)} for c in custs]
         }
     except Exception as e:
