@@ -34,6 +34,8 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
   const [bal, setBal] = useState({ opening: 0, milk: 0, butter: 0, total: 0 })
   const [form, setForm] = useState({ date: todayStr, mode: 'Cash', opening: 0, milk: 0, butter: 0, notes: '' })
   const [addonForm, setAddonForm] = useState({ date: todayStr, qtyKg: 0.5, amount: 500, notes: '' })
+  const [dueForm, setDueForm] = useState({ date: todayStr, account: 'OpeningBalance', amount: '', notes: '' })
+  const [savingDue, setSavingDue] = useState(false)
   const [msg, setMsg] = useState('')
   const [saving, setSaving] = useState(false)
   const [savingAddon, setSavingAddon] = useState(false)
@@ -89,6 +91,25 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
     } catch (err) { setMsg(err.message) } finally { setSaving(false) }
   }
 
+  async function saveOldDueAddon(e) {
+    e.preventDefault()
+    if (!custId) return setMsg('Please select a customer first.')
+    if (Number(dueForm.amount || 0) <= 0) return setMsg('Enter a due amount greater than ?0.')
+    setSavingDue(true); setMsg('')
+    try {
+      const res = await fetch(`${API_URL}/addons/old-due`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ CustomerID: Number(custId), EntryDate: dueForm.date, AccountType: dueForm.account, Amount: Number(dueForm.amount || 0), Notes: dueForm.notes })
+      })
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || 'Due save failed') }
+      setMsg(`Added ?${dueForm.amount} Due to ${selectedCust?.CustomerName || 'Customer'}!`)
+      setDueForm(d => ({ ...d, amount: '', notes: '' }))
+      await pickCust(custId)
+      if (onPaymentSaved) onPaymentSaved()
+    } catch (err) { setMsg(err.message) } finally { setSavingDue(false) }
+  }
+
   async function saveVeenaPusaAddon(e) {
     e.preventDefault()
     if (!custId) return setMsg('Please select a customer first.')
@@ -137,6 +158,24 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
             <strong>Total: ₹{allocated.toFixed(2)}</strong>
             <button type="submit" disabled={saving} style={{ padding: '10px 20px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>{saving ? 'Saving...' : 'Save Payment'}</button>
           </div>
+        </form>
+      </div>
+
+      <div style={{ background: '#fef2f2', padding: '20px', borderRadius: '14px', border: '1px solid #fecaca' }}>
+        <h3 style={{ marginTop: 0, color: '#991b1b' }}>?? Add Old Due / Missed Bill (Customer Debit)</h3>
+        <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#7f1d1d' }}>Add previous month due or missed entry directly to the selected customer&apos;s balance (no negative sign needed).</p>
+        <form onSubmit={saveOldDueAddon} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', alignItems: 'end' }}>
+          <div><label style={{ fontWeight: 700 }}>Entry Date</label><input type="date" value={dueForm.date} onChange={e => setDueForm({ ...dueForm, date: e.target.value })} style={{ ...inp, background: '#fff' }} /></div>
+          <div>
+            <label style={{ fontWeight: 700 }}>Account Type</label>
+            <select value={dueForm.account} onChange={e => setDueForm({ ...dueForm, account: e.target.value })} style={{ ...inp, background: '#fff' }}>
+              <option value="OpeningBalance">Old / Opening Due</option>
+              <option value="Milk">Missed Milk Due</option>
+            </select>
+          </div>
+          <div><label style={{ fontWeight: 700 }}>Due Amount (?)</label><input type="number" min="1" step="0.01" placeholder="e.g. 100" value={dueForm.amount} onChange={e => setDueForm({ ...dueForm, amount: e.target.value })} style={{ ...inp, background: '#fff' }} /></div>
+          <div><label style={{ fontWeight: 700 }}>Notes</label><input type="text" placeholder="e.g. Oct old due" value={dueForm.notes} onChange={e => setDueForm({ ...dueForm, notes: e.target.value })} style={{ ...inp, background: '#fff' }} /></div>
+          <button type="submit" disabled={savingDue || !custId} style={{ padding: '10px 18px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', height: '40px' }}>{savingDue ? 'Adding...' : '+ Add Due Amount'}</button>
         </form>
       </div>
 

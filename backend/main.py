@@ -508,6 +508,37 @@ class VeenaPusaAddonRequest(BaseModel):
     Notes: Optional[str] = None
 
 
+
+class OldDueAddonRequest(BaseModel):
+    CustomerID: int
+    EntryDate: date
+    AccountType: str = "OpeningBalance"
+    Amount: Decimal
+    Notes: Optional[str] = None
+
+
+@app.post("/addons/old-due")
+def add_old_due_debit(req: OldDueAddonRequest):
+    if req.Amount <= 0:
+        raise HTTPException(status_code=400, detail="Due amount must be greater than 0")
+    cat = req.AccountType if req.AccountType in ["OpeningBalance", "Milk"] else "OpeningBalance"
+    try:
+        with engine.begin() as conn:
+            if not conn.execute(text("SELECT 1 FROM customers WHERE customer_id = :cid"), {"cid": req.CustomerID}).fetchone():
+                raise HTTPException(status_code=404, detail="Customer not found")
+            desc = f"Old / Missed Due ({req.Notes})" if req.Notes else "Old / Missed Due Entry"
+            lid = conn.execute(text("""
+                INSERT INTO ledger_entries (customer_id, entry_date, category, entry_type, amount, reference_id, description)
+                VALUES (:cid, :ed, :cat, 'DEBIT', :amt, NULL, :desc)
+                RETURNING ledger_id
+            """), {"cid": req.CustomerID, "ed": req.EntryDate, "cat": cat, "amt": req.Amount, "desc": desc}).scalar_one()
+        return {"message": "Due amount added to customer account!", "LedgerID": lid}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.post("/addons/veenapusa")
 def add_veenapusa_addon_bill(req: VeenaPusaAddonRequest):
     if req.Amount <= 0:
