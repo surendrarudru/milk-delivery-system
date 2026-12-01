@@ -9,7 +9,7 @@ if os.getenv("RENDER") or os.getenv("DATABASE_URL"):
         username="postgres.ypepebjequwuotrpaalk",
         password="Whitu@20002026",
         host="aws-0-ap-south-1" + ".pooler." + "supabase.com",
-        port=5432,
+        port=6543,
         database="postgres",
         query={"sslmode": "require"},
     )
