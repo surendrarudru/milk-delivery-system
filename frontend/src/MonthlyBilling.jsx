@@ -232,7 +232,7 @@ export default function MonthlyBilling() {
     }
     const milkRate = Number(cust.MilkRate || 100)
     const milkQty = Number(calTotalQty > 0 ? calTotalQty : milkRate > 0 ? Number(bill.MilkTotal || 0) / milkRate : 0)
-    const totalDue = Number(bill.TotalAmountDue || 0)
+    const totalDue = (bill && bill.TotalAmountDue !== null && bill.TotalAmountDue !== undefined) ? Number(bill.TotalAmountDue) : Math.max(0, milkAmt + vpAmt + prevOpen + prevMilk + prevVp)
     const cardsY = gridTop + 44 + numRows * rowH + 16
     const cardW = (928 - 32) / 3
 
