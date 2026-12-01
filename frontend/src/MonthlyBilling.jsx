@@ -37,6 +37,8 @@ function loadTemplateImg() {
   })
 }
 
+const formatGenDate = (iso) => { const d = iso ? new Date(iso) : new Date(); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`; };
+
 export default function MonthlyBilling() {
   const now = new Date()
   const [month, setMonth] = useState(now.getMonth() + 1)
