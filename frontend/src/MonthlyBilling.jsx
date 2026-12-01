@@ -141,7 +141,7 @@ export default function MonthlyBilling() {
     ctx.textAlign = 'center'
     ctx.fillText(`📅 ${teMonthLabel} — నెలవారీ పాల సరఫరా నివేదిక`, 500, 344)
 
-    const totalDays = new Date(year, month, 0).getDate()
+    const totalDays = new Date().getDate()
     const currNow = new Date()
       const currMonthEnd = new Date(currNow.getFullYear(), currNow.getMonth() + 1, 0)
       const currentMonthEndStr = `${String(currMonthEnd.getDate()).padStart(2, '0')}-${String(currMonthEnd.getMonth() + 1).padStart(2, '0')}-${currMonthEnd.getFullYear()}`
