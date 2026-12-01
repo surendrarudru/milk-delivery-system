@@ -41,6 +41,13 @@ const formatGenDate = (iso) => { const d = iso ? new Date(iso) : new Date(); ret
 
 const getTodayDDMMYYYY = () => { const d = new Date(); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`; };
 
+const calcNetBillDue = (b) => {
+  if (!b) return 0
+  const net = Number(b.MilkTotal || 0) + Number(b.VeenaPusaTotal || 0) +
+    Number(b.PreviousOpeningBalance || 0) + Number(b.PreviousMilkBalance || 0) + Number(b.PreviousVeenaPusaBalance || 0)
+  return Math.max(0, net)
+}
+
 export default function MonthlyBilling() {
   const now = new Date()
   const [month, setMonth] = useState(now.getMonth() + 1)
@@ -232,7 +239,7 @@ export default function MonthlyBilling() {
     }
     const milkRate = Number(cust.MilkRate || 100)
     const milkQty = Number(calTotalQty > 0 ? calTotalQty : milkRate > 0 ? Number(bill.MilkTotal || 0) / milkRate : 0)
-    const totalDue = (bill && bill.TotalAmountDue !== null && bill.TotalAmountDue !== undefined) ? Number(bill.TotalAmountDue) : Math.max(0, milkAmt + vpAmt + prevOpen + prevMilk + prevVp)
+    const totalDue = calcNetBillDue(bill)
     const cardsY = gridTop + 44 + numRows * rowH + 16
     const cardW = (928 - 32) / 3
 
@@ -380,7 +387,7 @@ export default function MonthlyBilling() {
                   </td>
                   <td style={{ padding: '12px' }}>₹{Number(b?.MilkTotal ?? 0).toFixed(2)}</td>
                   <td style={{ padding: '12px' }}>₹{Number(b?.VeenaPusaTotal ?? 0).toFixed(2)}</td>
-                  <td style={{ padding: '12px', fontWeight: 700, color: '#0f4c2e' }}>₹{Number(b?.TotalAmountDue ?? 0).toFixed(2)}</td>
+                  <td style={{ padding: '12px', fontWeight: 700, color: '#0f4c2e' }}>₹{calcNetBillDue(b).toFixed(2)}</td>
                   <td style={{ padding: '12px' }}>
                     <span style={{ padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: 700, background: isFinal ? '#dcfce7' : b ? '#fef3c7' : '#f1f5f9', color: isFinal ? '#15803d' : b ? '#b45309' : '#64748b' }}>
                       {b ? b.BillStatus : 'Not Generated'}

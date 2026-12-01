@@ -690,7 +690,7 @@ def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
         pm = bals["Milk"]
         pv = bals["VeenaPusa"]
 
-    tot_due = max(Decimal("0"), po) + max(Decimal("0"), ma + pm) + max(Decimal("0"), va + pv)
+    tot_due = max(Decimal("0"), po + ma + pm + va + pv)
 
     if ex:
         conn.execute(text("""
