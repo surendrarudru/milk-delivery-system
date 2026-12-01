@@ -253,13 +253,12 @@ export default function MonthlyBilling() {
       ctx.fillText(val, x + cardW / 2, cardsY + 67)
     })
 
-    const prevTotal =
-      Math.max(0, Number(bill.PreviousOpeningBalance || 0)) +
-      Math.max(0, Number(bill.PreviousMilkBalance || 0)) +
-      Math.max(0, Number(bill.PreviousVeenaPusaBalance || 0))
+    const prevTotal = Math.max(0, Number(bill.PreviousOpeningBalance || 0)) + Math.max(0, Number(bill.PreviousMilkBalance || 0)) + Math.max(0, Number(bill.PreviousVeenaPusaBalance || 0))
+    const advTotal = Math.abs(Math.min(0, Number(bill.PreviousOpeningBalance || 0))) + Math.abs(Math.min(0, Number(bill.PreviousMilkBalance || 0))) + Math.abs(Math.min(0, Number(bill.PreviousVeenaPusaBalance || 0)))
     const extras = []
-    if (Number(bill.VeenaPusaTotal || 0) > 0) extras.push(`వెన్నపూస: ₹ ${Number(bill.VeenaPusaTotal).toFixed(2)}`)
-    if (prevTotal > 0) extras.push(`పాత బకాయి: ₹ ${prevTotal.toFixed(2)}`)
+    if (Number(bill.VeenaPusaTotal || 0) > 0) extras.push(`\u0c35\u0c46\u0c28\u0c4d\u0c28\u0c2a\u0c42\u0c38: \u20b9 ${Number(bill.VeenaPusaTotal).toFixed(2)}`)
+    if (prevTotal > 0) extras.push(`\u0c2a\u0c3e\u0c24 \u0c2c\u0c15\u0c3e\u0c2f\u0c3f: \u20b9 ${prevTotal.toFixed(2)}`)
+    if (advTotal > 0) extras.push(`\u0c2e\u0c41\u0c02\u0c26\u0c38\u0c4d\u0c24\u0c41 \u0c1a\u0c46\u0c32\u0c4d\u0c32\u0c3f\u0c02\u0c2a\u0c41: \u20b9 ${advTotal.toFixed(2)}`)
     if (noteText.trim()) extras.push(noteText.trim())
 
     const notesY = cardsY + 102
