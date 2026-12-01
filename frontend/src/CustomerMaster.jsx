@@ -193,7 +193,7 @@ function CustomerMaster() {
 
     try {
       const response = await fetch(
-        `${API_URL}/billing/bill/${billId}`
+        `${API_URL}/customers/${selectedCustomer.CustomerID}/bills`
       )
 
       if (!response.ok) {

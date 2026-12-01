@@ -139,11 +139,13 @@ def add_customer(customer: CustomerCreate):
                 ) RETURNING customer_id
             """), data).scalar_one()
 
-            for sess, enabled in [("Morning", data["MorningDelivery"]), ("Evening", data["EveningDelivery"])]:
-                if enabled and data["IsActive"]:
-                    nxt_id = conn.execute(text("SELECT COALESCE(MAX(route_id), 0) + 1 FROM customer_routes")).scalar_one()
-                    nxt_ord = conn.execute(text("SELECT COALESCE(MAX(route_order), 0) + 1 FROM customer_routes WHERE session_type = :s"), {"s": sess}).scalar_one()
-                    conn.execute(text("INSERT INTO customer_routes (route_id, customer_id, session_type, route_order, is_active) VALUES (:rid, :cid, :s, :ro, TRUE)"), {"rid": nxt_id, "cid": cid, "s": sess, "ro": nxt_ord})
+            # Calculate next route order per session to avoid duplicates
+            if data["MorningDelivery"] and data["IsActive"]:
+                nxt_ord = conn.execute(text("SELECT COALESCE(MAX(route_order), 0) + 1 FROM customer_routes WHERE session_type = 'Morning'"), ).scalar_one()
+                conn.execute(text("INSERT INTO customer_routes (route_id, customer_id, session_type, route_order, is_active) VALUES (NULL, :cid, 'Morning', :ro, TRUE)"), {"cid": cid, "ro": nxt_ord})
+            if data["EveningDelivery"] and data["IsActive"]:
+                nxt_ord = conn.execute(text("SELECT COALESCE(MAX(route_order), 0) + 1 FROM customer_routes WHERE session_type = 'Evening'"), ).scalar_one()
+                conn.execute(text("INSERT INTO customer_routes (route_id, customer_id, session_type, route_order, is_active) VALUES (NULL, :cid, 'Evening', :ro, TRUE)"), {"cid": cid, "ro": nxt_ord})
         return {"message": "Customer added successfully", "CustomerID": cid}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -535,7 +537,7 @@ def add_payment(payment: PaymentCreate):
     m_amt = Decimal(str(payment.MilkAmount))
     v_amt = Decimal(str(payment.VeenaPusaAmount))
     o_amt = Decimal(str(payment.OpeningBalanceAmount))
-    if tot <= 0 or min(m_amt, v_amt, o_amt) < 0 or (m_amt + v_amt + o_amt) != tot:
+    if tot <= 0 or m_amt < 0 or v_amt < 0 or o_amt < 0 or (m_amt + v_amt + o_amt) != tot:
         raise HTTPException(status_code=400, detail="Invalid payment amounts or allocations")
     try:
         with engine.begin() as conn:
@@ -1089,7 +1091,10 @@ async def admin_security_and_audit_middleware(request: Request, call_next):
     user = verify_admin_token(token)
 
     if method in ["POST", "PUT", "DELETE"] or path.startswith("/admin/"):
-        if not user:
+        # Allow /auth/admin-login without token
+        if path == "/auth/admin-login":
+            pass
+        elif not user:
             return JSONResponse(status_code=401, content={"detail": "Admin or User PIN login required to modify records."})
 
     if method in ["POST", "PUT", "DELETE"] and user and user.get("r") == "User":
@@ -1098,6 +1103,7 @@ async def admin_security_and_audit_middleware(request: Request, call_next):
             or path.endswith("/complete")
             or path == "/payments" or path == "/addons/veenapusa"
             or path == "/customers"
+            or path.startswith("/delivery/correction/")
         )
         if not allowed_user_writes:
             return JSONResponse(status_code=403, content={"detail": "Restricted: Only Admin can edit rates, bills, or settings."})
@@ -1312,22 +1318,27 @@ def _english_word_to_telugu(word: str) -> str:
         return common_names[w]
 
     # Rule-based English-to-Telugu phonetic syllabifier for any remaining names
+    # Order by length descending to match longest patterns first
     consonants = [
         ("ksh", "క్ష"), ("sh", "ష"), ("ch", "చ"), ("th", "త"), ("dh", "ద"),
         ("bh", "భ"), ("ph", "ఫ"), ("gh", "ఘ"), ("kh", "ఖ"), ("jh", "ఝ"),
-        ("ng", "ంగ"), ("nj", "ంజ"), ("k", "క"), ("g", "గ"), ("c", "క"),
-        ("j", "జ"), ("t", "ట"), ("d", "డ"), ("n", "న"), ("p", "ప"),
+        ("ng", "ంగ"), ("nj", "ంజ"),
+        ("k", "క"), ("g", "గ"), ("c", "క"), ("j", "జ"),
+        ("t", "ట"), ("d", "డ"), ("n", "న"), ("p", "ప"),
         ("b", "బ"), ("m", "మ"), ("y", "య"), ("r", "ర"), ("l", "ల"),
         ("v", "వ"), ("w", "వ"), ("s", "స"), ("h", "హ"), ("z", "జ"), ("f", "ఫ")
     ]
+    # Matras ordered by length descending to match "aa" before "a", "ee" before "e", etc.
     matras = [
         ("ee", "ీ"), ("ea", "ీ"), ("oo", "ూ"), ("ai", "ై"), ("au", "ౌ"),
-        ("ou", "ౌ"), ("aa", "ా"), ("a", ""), ("i", "ి"), ("e", "ె"),
-        ("u", "ు"), ("o", "ొ")
+        ("ou", "ౌ"), ("aa", "ా"), ("ii", "ీ"), ("uu", "ూ"),
+        ("i", "ి"), ("e", "ె"), ("u", "ు"), ("o", "ొ"), ("a", "ా"),
     ]
+    # Independent vowels ordered by length descending
     indep_vowels = [
         ("ee", "ఈ"), ("oo", "ఊ"), ("ai", "ఐ"), ("au", "ఔ"), ("aa", "ఆ"),
-        ("a", "అ"), ("i", "ఇ"), ("e", "ఎ"), ("u", "ఉ"), ("o", "ఒ")
+        ("ii", "ఈ"), ("uu", "ఊ"),
+        ("a", "అ"), ("i", "ఇ"), ("e", "ఎ"), ("u", "ఉ"), ("o", "ఒ"),
     ]
 
     out = []

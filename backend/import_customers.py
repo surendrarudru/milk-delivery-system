@@ -25,76 +25,59 @@ for col in required_columns:
     if col not in df.columns:
         raise ValueError(f"Missing Excel column: {col}")
 
-if len(df) != 59:
-    raise ValueError(
-        f"Expected 59 customers, but found {len(df)}"
-    )
+# Dynamic row count check - just warn if unexpectedly empty
+if len(df) == 0:
+    raise ValueError("Excel file has no rows - no customers to import")
 
-
+# Clean helper functions
 def clean_value(value):
     if pd.isna(value):
         return None
-
     value = str(value).strip()
-
     if value == "":
         return None
-
     return value
-
 
 def clean_mobile(value):
     value = clean_value(value)
-
     if value is None:
         return None
-
+    # Remove trailing .0 that sometimes appears when numeric values are stored as strings
     if value.endswith(".0"):
         value = value[:-2]
-
-    return value
-
+    # Ensure we have at least 8 digits for a mobile number
+    digits = ''.join(filter(str.isdigit, value))
+    if len(digits) < 8:
+        raise ValueError(f"Mobile number too short at S.no {int(row['S.no'])}: {value}")
+    return digits
 
 def clean_whatsapp(value):
     value = clean_value(value)
-
     if value is None:
         return None
-
     value = value.upper()
-
     if value in ["Y", "YES", "TRUE", "1"]:
         return 1
-
     if value in ["N", "NO", "FALSE", "0"]:
         return 0
-
     raise ValueError(f"Unexpected WhatsApp value: {value}")
-
 
 def parse_shift(value):
     value = clean_value(value)
-
     if value is None:
         raise ValueError("Customer has no Shift value")
-
     value = value.lower().replace(" ", "")
-
     morning = "morning" in value
     evening = "evening" in value
-
     if not morning and not evening:
         raise ValueError(f"Invalid Shift value: {value}")
-
     return morning, evening
-
 
 # Prepare all records before database insertion
 customers = []
 routes = []
 
 for _, row in df.iterrows():
-
     serial = int(row["S.no"])
 
     reference = clean_value(row["Reference"])
@@ -120,7 +103,6 @@ for _, row in df.iterrows():
         quantity = None
     else:
         quantity = float(quantity)
-
         if quantity < 0:
             raise ValueError(
                 f"Invalid quantity at S.no {serial}"
@@ -191,8 +173,7 @@ with engine.begin() as connection:
     for customer in customers:
 
         connection.execute(
-            text("""
-                INSERT INTO Customers
+            text(""" INSERT INTO Customers
                 (
                     CustomerCode,
                     CustomerName,
@@ -218,15 +199,13 @@ with engine.begin() as connection:
                     :WhatsAppAvailable,
                     :DefaultMilkQuantity
                 )
-            """),
-            customer
+            """), customer
         )
 
     for route in routes:
 
         connection.execute(
-            text("""
-                INSERT INTO CustomerRoutes
+            text(""" INSERT INTO CustomerRoutes
                 (
                     CustomerID,
                     Session,

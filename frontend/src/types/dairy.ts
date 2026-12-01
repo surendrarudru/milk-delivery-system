@@ -45,7 +45,13 @@ export interface MonthlyBill {
   MobileNumber?: string | null;
   BillYear: number;
   BillMonth: number;
-  PreviousBalance: number;
+  PreviousBalance?: number;
+  PreviousOpeningBalance: number;
+  PreviousMilkBalance: number;
+  PreviousVeenaPusaBalance: number;
+  MilkTotal: number;
+  VeenaPusaTotal: number;
+  TotalAmountDue: number;
   TotalMilkLiters: number;
   MilkAmount: number;
   TotalVeenaPusaKg: number;
