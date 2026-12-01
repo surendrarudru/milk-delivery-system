@@ -787,7 +787,7 @@ def get_customer_bill_history(customer_id: int):
                        previous_venna_pusa_balance AS "PreviousVeenaPusaBalance",
                        (milk_total + GREATEST(previous_milk_balance, 0)) AS "MilkAmountDue",
                        (venna_pusa_total + GREATEST(previous_venna_pusa_balance, 0)) AS "VeenaPusaAmountDue",
-                       total_amount_due AS "TotalAmountDue", bill_status AS "BillStatus"
+                       total_amount_due AS "TotalAmountDue", bill_status AS "BillStatus", generated_at AS "GeneratedAt"
                 FROM monthly_bills WHERE customer_id = :cid ORDER BY bill_year DESC, bill_month DESC
             """), {"cid": customer_id}).fetchall()
             bals = get_customer_ledger_balances(conn, customer_id)
@@ -868,7 +868,7 @@ def get_monthly_billing_summary(year: int, month: int):
                        previous_opening_balance AS "PreviousOpeningBalance",
                        previous_milk_balance AS "PreviousMilkBalance",
                        previous_venna_pusa_balance AS "PreviousVeenaPusaBalance",
-                       total_amount_due AS "TotalAmountDue", bill_status AS "BillStatus"
+                       total_amount_due AS "TotalAmountDue", bill_status AS "BillStatus", generated_at AS "GeneratedAt"
                 FROM monthly_bills WHERE bill_year = :y AND bill_month = :m
             """), {"y": year, "m": month}).fetchall()
 

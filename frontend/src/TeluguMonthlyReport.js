@@ -6,8 +6,8 @@ const fmtNum = (val, d = 2) => { const n = Number(val || 0); return Number.isInt
 
 export function buildTeluguBillHTML({ customer, year, month, days, bill }) {
   const monthName = `${TELUGU_MONTHS[month] || ''} ${year}`
-  const lastDay = new Date().getDate()
-  const reportDate = `${String(lastDay).padStart(2, '0')}-${String(month).padStart(2, '0')}-${year}`
+  const lastDay = new Date(year, month, 0).getDate()
+  const _gd = bill?.GeneratedAt ? new Date(bill.GeneratedAt) : new Date(); const reportDate = `${String(_gd.getDate()).padStart(2, '0')}-${String(_gd.getMonth() + 1).padStart(2, '0')}-${_gd.getFullYear()}`
   const firstWeekday = new Date(year, month - 1, 1).getDay()
 
   const dayMap = {}

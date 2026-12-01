@@ -141,10 +141,8 @@ export default function MonthlyBilling() {
     ctx.textAlign = 'center'
     ctx.fillText(`📅 ${teMonthLabel} — నెలవారీ పాల సరఫరా నివేదిక`, 500, 344)
 
-    const totalDays = new Date().getDate()
-    const currNow = new Date()
-      const currMonthEnd = new Date(currNow.getFullYear(), currNow.getMonth() + 1, 0)
-      const currentMonthEndStr = `${String(currMonthEnd.getDate()).padStart(2, '0')}-${String(currMonthEnd.getMonth() + 1).padStart(2, '0')}-${currMonthEnd.getFullYear()}`
+    const totalDays = new Date(year, month, 0).getDate()
+    const currentMonthEndStr = formatGenDate(bill?.GeneratedAt)
 
       const pillsY = 379
       drawRoundedRect(ctx, 36, pillsY, 390, 46, 12, 'rgba(255,253,247,0.92)', '#9ca3af')
@@ -319,7 +317,7 @@ export default function MonthlyBilling() {
         <div>
           <h2 style={{ margin: 0 }}>Customer-wise Monthly Bills — {teMonthLabel}</h2>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>
-            Report Date: <strong>{(() => { const d = new Date(); const e = new Date(d.getFullYear(), d.getMonth() + 1, 0); return `${String(e.getDate()).padStart(2, '0')}-${String(e.getMonth() + 1).padStart(2, '0')}-${e.getFullYear()}`; })()}</strong> • Preview Telugu bill card or share on WhatsApp
+            Report Date: <strong>{formatGenDate(rows.find(r => r.Bill?.GeneratedAt)?.Bill?.GeneratedAt)}</strong> • Preview Telugu bill card or share on WhatsApp
           </p>
         </div>
 
