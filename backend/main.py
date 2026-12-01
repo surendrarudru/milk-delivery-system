@@ -436,6 +436,43 @@ class ManualDeliveryEntry(BaseModel):
     Notes: Optional[str] = None
 
 
+
+class MonthGridDayItem(BaseModel):
+    DeliveryDate: date
+    MilkQuantity: Decimal = Decimal("0")
+
+
+class MonthGridBulkRequest(BaseModel):
+    Session: str = "Morning"
+    Days: List[MonthGridDayItem]
+
+
+@app.post("/customers/{customer_id}/delivery-month-bulk")
+def save_customer_month_bulk(customer_id: int, req: MonthGridBulkRequest):
+    session = validate_session(req.Session)
+    try:
+        with engine.begin() as conn:
+            cust = conn.execute(text("SELECT milk_rate, venna_pusa_rate FROM customers WHERE customer_id = :cid"), {"cid": customer_id}).fetchone()
+            if not cust:
+                raise HTTPException(404, "Customer not found")
+            mr, vr = Decimal(str(cust.milk_rate or 0)), Decimal(str(cust.venna_pusa_rate or 0))
+            for item in req.Days:
+                s_row = conn.execute(text("SELECT session_id FROM delivery_sessions WHERE delivery_date = :d AND session_type = :s"), {"d": item.DeliveryDate, "s": session}).fetchone()
+                sid = s_row.session_id if s_row else conn.execute(text("INSERT INTO delivery_sessions (delivery_date, session_type, session_status) VALUES (:d, :s, 'Open') RETURNING session_id"), {"d": item.DeliveryDate, "s": session}).scalar_one()
+                q = Decimal(str(item.MilkQuantity or 0))
+                st = "Delivered" if q > 0 else "Undelivered"
+                old = conn.execute(text("SELECT detail_id FROM delivery_details WHERE session_id = :sid AND customer_id = :cid"), {"sid": sid, "cid": customer_id}).fetchone()
+                if old:
+                    conn.execute(text("UPDATE delivery_details SET delivery_status=:st, milk_quantity=:mq WHERE detail_id=:did"), {"st": st, "mq": q, "did": old.detail_id})
+                else:
+                    conn.execute(text("INSERT INTO delivery_details (session_id, customer_id, delivery_date, session_type, delivery_status, milk_quantity, milk_rate, venna_pusa_quantity, venna_pusa_rate, remarks) VALUES (:sid, :cid, :dd, :s, :st, :mq, :mr, 0, :vr, '')"), {"sid": sid, "cid": customer_id, "dd": item.DeliveryDate, "s": session, "st": st, "mq": q, "mr": mr, "vr": vr})
+        return {"message": f"Saved {len(req.Days)} days for {session}!", "count": len(req.Days)}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.post("/delivery/manual-entry")
 def add_manual_delivery_entry(req: ManualDeliveryEntry):
     session = validate_session(req.Session)

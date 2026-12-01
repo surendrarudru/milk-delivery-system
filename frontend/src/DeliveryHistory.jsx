@@ -20,6 +20,10 @@ export default function DeliveryHistory({ customer, initialYear = null, initialM
   const [editForm, setEditForm] = useState({ DeliveryStatus: 'Delivered', MilkQuantity: 0, VeenaPusaDelivered: false, VeenaPusaQuantity: 0, Notes: '' })
   const [savingCorrection, setSavingCorrection] = useState(false)
   const [correctionMessage, setCorrectionMessage] = useState('')
+  const [gridEditMode, setGridEditMode] = useState(false)
+  const [gridSession, setGridSession] = useState(customer?.EveningDelivery && !customer?.MorningDelivery ? 'Evening' : 'Morning')
+  const [gridValues, setGridValues] = useState({})
+  const [savingGrid, setSavingGrid] = useState(false)
 
   useEffect(() => {
     if (initialYear) setYear(initialYear)
@@ -51,6 +55,54 @@ export default function DeliveryHistory({ customer, initialYear = null, initialM
     }
     loadHistory()
   }, [customer?.CustomerID, selectedDate])
+
+  function loadGridForSession(sess) {
+    setGridSession(sess)
+    const vals = {}
+    for (let d = 1; d <= totalDays; d++) {
+      const ds = year + '-' + String(month).padStart(2, '0') + '-' + String(d).padStart(2, '0')
+      const dayObj = calendarData?.Days?.find(x => x.Date === ds)
+      const rec = dayObj?.[sess]
+      vals[ds] = rec?.DeliveryStatus === 'Delivered' ? Number(rec.MilkQuantity || 0) : 0
+    }
+    setGridValues(vals)
+  }
+
+  function openQuickGridEditor() {
+    const defSess = customer?.EveningDelivery && !customer?.MorningDelivery ? 'Evening' : 'Morning'
+    loadGridForSession(defSess)
+    setGridEditMode(true)
+    setCorrectionMessage('')
+  }
+
+  function stepGridDay(ds, delta) {
+    setGridValues(p => ({ ...p, [ds]: Math.max(0, Math.round((Number(p[ds] || 0) + delta) * 100) / 100) }))
+  }
+
+  function fillAllGrid(qty) {
+    const vals = {}
+    for (let d = 1; d <= totalDays; d++) {
+      vals[year + '-' + String(month).padStart(2, '0') + '-' + String(d).padStart(2, '0')] = Number(qty || 0)
+    }
+    setGridValues(vals)
+  }
+
+  async function saveQuickMonthGrid() {
+    if (!customer?.CustomerID) return
+    setSavingGrid(true); setCorrectionMessage('')
+    try {
+      const Days = Object.entries(gridValues).map(([DeliveryDate, MilkQuantity]) => ({ DeliveryDate, MilkQuantity: Number(MilkQuantity || 0) }))
+      const res = await fetch(`${API_URL}/customers/${customer.CustomerID}/delivery-month-bulk`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ Session: gridSession, Days })
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.detail || 'Month grid save failed')
+      setGridEditMode(false)
+      setCorrectionMessage(`Saved ${monthName} ${year} (${gridSession}) full month grid!`)
+      const cRes = await fetch(`${API_URL}/customers/${customer.CustomerID}/delivery-calendar/${year}/${month}`)
+      if (cRes.ok) setCalendarData(await cRes.json())
+    } catch (err) { setCorrectionMessage(err.message) } finally { setSavingGrid(false) }
+  }
 
   function previousMonth() {
     if (month === 1) { setMonth(12); setYear(y => y - 1) } else { setMonth(m => m - 1) }
@@ -224,7 +276,12 @@ export default function DeliveryHistory({ customer, initialYear = null, initialM
         </div>
       )}
 
-      <h3>Delivery History</h3>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+        <h3 style={{ margin: 0 }}>Delivery History</h3>
+        <button type="button" onClick={() => (gridEditMode ? setGridEditMode(false) : openQuickGridEditor())} style={{ padding: '9px 15px', borderRadius: '9px', border: 'none', fontWeight: 700, cursor: 'pointer', background: gridEditMode ? '#64748b' : '#0f766e', color: '#fff' }}>
+          {gridEditMode ? '? Close Grid Editor' : '? Quick Month Grid Editor'}
+        </button>
+      </div>
       <div className="dh-customer-info">
         <strong>{customer.CustomerName}</strong>
         <span>Customer Code: {customer.CustomerCode}</span>
@@ -232,6 +289,49 @@ export default function DeliveryHistory({ customer, initialYear = null, initialM
 
       {correctionMessage && <div className={correctionMessage.includes('successfully') ? 'dh-success' : 'dh-error'}>{correctionMessage}</div>}
       {error && <div className="dh-error">{error}</div>}
+
+      {gridEditMode && (
+        <div style={{ background: '#f8fafc', border: '2px solid #0f766e', borderRadius: '14px', padding: '16px', marginBottom: '20px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+            <div>
+              <strong style={{ fontSize: '16px', color: '#0f4c2e' }}>? {monthName} {year} ? Full Month Quick Grid</strong>
+              <div style={{ fontSize: '12.5px', color: '#475569', marginTop: '2px' }}>
+                Total: <strong>{Object.values(gridValues).reduce((s, v) => s + Number(v || 0), 0).toFixed(2)} L</strong> ? Est. Bill: <strong>?{(Object.values(gridValues).reduce((s, v) => s + Number(v || 0), 0) * Number(customer.MilkRate || 100)).toFixed(2)}</strong>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <button type="button" onClick={() => loadGridForSession('Morning')} style={{ padding: '7px 12px', borderRadius: '7px', border: '1px solid #cbd5e1', fontWeight: 700, cursor: 'pointer', background: gridSession === 'Morning' ? '#fef3c7' : '#fff', color: '#92400e' }}>?? Morning</button>
+              <button type="button" onClick={() => loadGridForSession('Evening')} style={{ padding: '7px 12px', borderRadius: '7px', border: '1px solid #cbd5e1', fontWeight: 700, cursor: 'pointer', background: gridSession === 'Evening' ? '#e0e7ff' : '#fff', color: '#3730a3' }}>?? Evening</button>
+              <button type="button" onClick={() => fillAllGrid(customer.DefaultMilkQuantity || 0.5)} style={{ padding: '7px 12px', borderRadius: '7px', border: 'none', fontWeight: 700, cursor: 'pointer', background: '#16a34a', color: '#fff' }}>? Fill All ({customer.DefaultMilkQuantity || 0.5}L)</button>
+              <button type="button" onClick={() => fillAllGrid(0)} style={{ padding: '7px 12px', borderRadius: '7px', border: 'none', fontWeight: 700, cursor: 'pointer', background: '#dc2626', color: '#fff' }}>? All Absent (0L)</button>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))', gap: '8px', marginBottom: '14px' }}>
+            {Array.from({ length: totalDays }, (_, idx) => {
+              const day = idx + 1
+              const ds = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0')
+              const val = Number(gridValues[ds] || 0)
+              const wk = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(year, month - 1, day).getDay()]
+              return (
+                <div key={ds} style={{ background: val > 0 ? '#dcfce7' : '#fee2e2', border: val > 0 ? '1.5px solid #4ade80' : '1.5px solid #f87171', borderRadius: '10px', padding: '8px', textAlign: 'center' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: wk === 'Sun' ? '#b91c1c' : '#1e293b', marginBottom: '5px' }}>{String(day).padStart(2, '0')} ({wk})</div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                    <button type="button" onClick={() => stepGridDay(ds, -0.25)} style={{ width: '26px', height: '26px', borderRadius: '6px', border: '1px solid #94a3b8', background: '#fff', fontWeight: 900, cursor: 'pointer' }}>?</button>
+                    <span onClick={() => setGridValues(p => ({ ...p, [ds]: val > 0 ? 0 : Number(customer.DefaultMilkQuantity || 0.5) }))} style={{ minWidth: '40px', fontWeight: 900, fontSize: '13px', color: val > 0 ? '#14532d' : '#991b1b', cursor: 'pointer' }}>{val > 0 ? `${val}L` : '0L'}</span>
+                    <button type="button" onClick={() => stepGridDay(ds, 0.25)} style={{ width: '26px', height: '26px', borderRadius: '6px', border: '1px solid #94a3b8', background: '#fff', fontWeight: 900, cursor: 'pointer' }}>+</button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+            <button type="button" onClick={() => setGridEditMode(false)} disabled={savingGrid} style={{ padding: '10px 16px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
+            <button type="button" onClick={saveQuickMonthGrid} disabled={savingGrid} style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>{savingGrid ? 'Saving Full Month...' : `?? Save ${monthName} ${year} Grid`}</button>
+          </div>
+        </div>
+      )}
 
       <div className="dh-calendar-container">
         <div className="dh-calendar-header">
