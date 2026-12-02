@@ -1,5 +1,4 @@
 import { API_URL } from './utils/dairyShared'
-import { paymentSchema, validateWithSchema } from './validation/schemas'
 import { useEffect, useState } from 'react'
 
 export function parseLedgerBalances(d) {
@@ -29,11 +28,12 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
   const todayStr = new Date().toLocaleDateString('en-CA')
   const [customers, setCustomers] = useState([])
   const [custId, setCustId] = useState(customer?.CustomerID ? String(customer.CustomerID) : '')
-  const [entryMode, setEntryMode] = useState('PAYMENT')
   const [bal, setBal] = useState({ opening: 0, milk: 0, butter: 0, total: 0 })
-  const [form, setForm] = useState({ date: todayStr, mode: 'Cash', opening: 0, milk: 0, butter: 0, notes: '' })
-  const [dueForm, setDueForm] = useState({ account: 'OpeningBalance', amount: '' })
-  const [vpForm, setVpForm] = useState({ qtyKg: 0.5, amount: 500 })
+  const [form, setForm] = useState({
+    date: todayStr, mode: 'Cash',
+    openingPaid: '', milkPaid: '', vpPaid: '',
+    addOldDue: '', addVpBill: '', notes: ''
+  })
   const [msg, setMsg] = useState('')
   const [errMsg, setErrMsg] = useState('')
   const [saving, setSaving] = useState(false)
@@ -47,9 +47,6 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
   async function pickCust(id) {
     setCustId(String(id)); setMsg(''); setErrMsg('')
     if (!id) return setBal({ opening: 0, milk: 0, butter: 0, total: 0 })
-    const cObj = customer || customers.find(c => String(c.CustomerID) === String(id))
-    const rate = Number(cObj?.VennaPusaRate || 1000)
-    setVpForm(v => ({ ...v, amount: Math.round(Number(v.qtyKg || 0) * rate) }))
     try {
       const r = await fetch(`${API_URL}/customers/${id}/ledger`)
       if (r.ok) setBal(parseLedgerBalances(await r.json()))
@@ -59,48 +56,51 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
   useEffect(() => { loadAll() }, [])
   useEffect(() => { if (customer?.CustomerID) pickCust(customer.CustomerID) }, [customer?.CustomerID])
 
-  const allocated = Number(form.opening || 0) + Number(form.milk || 0) + Number(form.butter || 0)
   const selectedCust = customer || customers.find(c => String(c.CustomerID) === String(custId))
-  const vpRate = Number(selectedCust?.VennaPusaRate || 1000)
+  const totalPaid = Number(form.openingPaid || 0) + Number(form.milkPaid || 0) + Number(form.vpPaid || 0)
+  const totalAdded = Number(form.addOldDue || 0) + Number(form.addVpBill || 0)
 
-  async function handleUnifiedSubmit(e) {
+  async function handleSave(e) {
     e.preventDefault()
     setMsg(''); setErrMsg('')
-    if (!custId) { setErrMsg('Please select a customer first.'); return }
+    if (!custId) return setErrMsg('Please select a customer first.')
+    if (totalPaid <= 0 && totalAdded <= 0) return setErrMsg('Enter at least one Paid or Add Due / Veena Pusa amount.')
+
     setSaving(true)
+    const actions = []
     try {
-      if (entryMode === 'PAYMENT') {
-        const check = validateWithSchema(paymentSchema, {
-          CustomerID: Number(custId || 0), PaymentDate: form.date,
-          OpeningBalanceAmount: Number(form.opening || 0), MilkAmount: Number(form.milk || 0), VeenaPusaAmount: Number(form.butter || 0)
-        })
-        if (!check.success) throw new Error(check.firstError)
+      if (totalPaid > 0) {
         const res = await fetch(`${API_URL}/payments`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ CustomerID: Number(custId), PaymentDate: form.date, PaymentMode: form.mode, OpeningBalanceAmount: Number(form.opening || 0), MilkAmount: Number(form.milk || 0), VeenaPusaAmount: Number(form.butter || 0), TotalAmount: allocated, Notes: form.notes })
+          body: JSON.stringify({
+            CustomerID: Number(custId), PaymentDate: form.date, PaymentMode: form.mode,
+            OpeningBalanceAmount: Number(form.openingPaid || 0),
+            MilkAmount: Number(form.milkPaid || 0),
+            VeenaPusaAmount: Number(form.vpPaid || 0),
+            TotalAmount: totalPaid, Notes: form.notes
+          })
         })
-        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(typeof err.detail === 'string' ? err.detail : 'Payment save failed') }
-        setMsg(`Saved ₹${allocated.toFixed(2)} payment for ${selectedCust?.CustomerName || 'Customer'}.`)
-        setForm(f => ({ ...f, opening: 0, milk: 0, butter: 0, notes: '' }))
-      } else if (entryMode === 'OLD_DUE') {
-        if (Number(dueForm.amount || 0) <= 0) throw new Error('Enter a due amount greater than ₹0.')
+        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || 'Payment save failed') }
+        actions.push(`Paid ₹${totalPaid.toFixed(2)}`)
+      }
+      if (Number(form.addOldDue || 0) > 0) {
         const res = await fetch(`${API_URL}/addons/old-due`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ CustomerID: Number(custId), EntryDate: form.date, AccountType: dueForm.account, Amount: Number(dueForm.amount || 0), Notes: form.notes })
+          body: JSON.stringify({ CustomerID: Number(custId), EntryDate: form.date, AccountType: 'OpeningBalance', Amount: Number(form.addOldDue), Notes: form.notes })
         })
-        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || 'Due save failed') }
-        setMsg(`Added ₹${dueForm.amount} due to ${selectedCust?.CustomerName || 'Customer'}.`)
-        setDueForm(d => ({ ...d, amount: '' })); setForm(f => ({ ...f, notes: '' }))
-      } else if (entryMode === 'VEENA_PUSA') {
-        if (Number(vpForm.amount || 0) <= 0) throw new Error('Enter a Veena Pusa amount greater than ₹0.')
+        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || 'Old due save failed') }
+        actions.push(`Added Old Due ₹${Number(form.addOldDue).toFixed(2)}`)
+      }
+      if (Number(form.addVpBill || 0) > 0) {
         const res = await fetch(`${API_URL}/addons/veenapusa`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ CustomerID: Number(custId), EntryDate: form.date, QuantityKg: Number(vpForm.qtyKg || 0), Amount: Number(vpForm.amount || 0), Notes: form.notes })
+          body: JSON.stringify({ CustomerID: Number(custId), EntryDate: form.date, QuantityKg: 0, Amount: Number(form.addVpBill), Notes: form.notes })
         })
         if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || 'Veena Pusa save failed') }
-        setMsg(`Added ₹${vpForm.amount} Veena Pusa bill to ${selectedCust?.CustomerName || 'Customer'}.`)
-        setForm(f => ({ ...f, notes: '' }))
+        actions.push(`Added Veena Pusa ₹${Number(form.addVpBill).toFixed(2)}`)
       }
+      setMsg(`Saved for ${selectedCust?.CustomerName || 'Customer'}: ${actions.join(' | ')}`)
+      setForm(f => ({ ...f, openingPaid: '', milkPaid: '', vpPaid: '', addOldDue: '', addVpBill: '', notes: '' }))
       await pickCust(custId)
       if (onPaymentSaved) onPaymentSaved()
     } catch (err) { setErrMsg(err.message) } finally { setSaving(false) }
@@ -109,25 +109,11 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
 
   return (
     <div style={{ background: '#fff', padding: '22px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
-        <h2 style={{ margin: 0 }}>Customer Payments &amp; Account Entry</h2>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', background: '#f1f5f9', padding: '4px', borderRadius: '10px' }}>
-          <button type="button" onClick={() => { setEntryMode('PAYMENT'); setErrMsg(''); setMsg('') }} style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', fontWeight: 700, cursor: 'pointer', background: entryMode === 'PAYMENT' ? '#0f766e' : 'transparent', color: entryMode === 'PAYMENT' ? '#fff' : '#334155' }}>
-            &#x1F4B3; Payment Received
-          </button>
-          <button type="button" onClick={() => { setEntryMode('OLD_DUE'); setErrMsg(''); setMsg('') }} style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', fontWeight: 700, cursor: 'pointer', background: entryMode === 'OLD_DUE' ? '#dc2626' : 'transparent', color: entryMode === 'OLD_DUE' ? '#fff' : '#334155' }}>
-            &#x1F4CC; Add Old Due
-          </button>
-          <button type="button" onClick={() => { setEntryMode('VEENA_PUSA'); setErrMsg(''); setMsg('') }} style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', fontWeight: 700, cursor: 'pointer', background: entryMode === 'VEENA_PUSA' ? '#d97706' : 'transparent', color: entryMode === 'VEENA_PUSA' ? '#fff' : '#334155' }}>
-            &#x1F9C8; Add Veena Pusa
-          </button>
-        </div>
-      </div>
-
+      <h2 style={{ marginTop: 0, marginBottom: '14px' }}>Customer Payments &amp; Due Entry</h2>
       {msg && <div style={{ padding: '10px 14px', background: '#dcfce7', color: '#15803d', borderRadius: '8px', marginBottom: '12px', fontWeight: 700 }}>{msg}</div>}
       {errMsg && <div style={{ padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', borderRadius: '8px', marginBottom: '12px', fontWeight: 700 }}>{errMsg}</div>}
 
-      <form onSubmit={handleUnifiedSubmit} style={{ display: 'grid', gap: '14px' }}>
+      <form onSubmit={handleSave} style={{ display: 'grid', gap: '14px' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
           {customer ? (
             <div><label style={{ fontWeight: 700 }}>Customer</label><div style={{ ...inp, background: '#f1f5f9', fontWeight: 700 }}>{customer.CustomerName} ({customer.CustomerCode})</div></div>
@@ -141,16 +127,14 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
             </div>
           )}
           <div><label style={{ fontWeight: 700 }}>Date</label><input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} style={inp} /></div>
-          {entryMode === 'PAYMENT' && (
-            <div>
-              <label style={{ fontWeight: 700 }}>Payment Mode</label>
-              <select value={form.mode} onChange={e => setForm({ ...form, mode: e.target.value })} style={inp}>
-                <option value="Cash">Cash</option>
-                <option value="UPI">UPI</option>
-                <option value="Bank Transfer">Bank Transfer</option>
-              </select>
-            </div>
-          )}
+          <div>
+            <label style={{ fontWeight: 700 }}>Payment Mode</label>
+            <select value={form.mode} onChange={e => setForm({ ...form, mode: e.target.value })} style={inp}>
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+            </select>
+          </div>
         </div>
 
         {custId && (
@@ -162,39 +146,20 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
           </div>
         )}
 
-        {entryMode === 'PAYMENT' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-            <div><label style={{ fontWeight: 600 }}>Opening Paid (&#8377;)</label><input type="number" min="0" step="0.01" value={form.opening} onChange={e => setForm({ ...form, opening: e.target.value })} style={inp} /></div>
-            <div><label style={{ fontWeight: 600 }}>Milk Paid (&#8377;)</label><input type="number" min="0" step="0.01" value={form.milk} onChange={e => setForm({ ...form, milk: e.target.value })} style={inp} /></div>
-            <div><label style={{ fontWeight: 600 }}>Veena Pusa Paid (&#8377;)</label><input type="number" min="0" step="0.01" value={form.butter} onChange={e => setForm({ ...form, butter: e.target.value })} style={inp} /></div>
-          </div>
-        )}
-
-        {entryMode === 'OLD_DUE' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-            <div>
-              <label style={{ fontWeight: 600 }}>Due Account</label>
-              <select value={dueForm.account} onChange={e => setDueForm({ ...dueForm, account: e.target.value })} style={inp}>
-                <option value="OpeningBalance">Old / Opening Due</option>
-                <option value="Milk">Missed Milk Due</option>
-              </select>
-            </div>
-            <div><label style={{ fontWeight: 600 }}>Due Amount (&#8377;) *</label><input type="number" min="1" step="0.01" placeholder="e.g. 100" value={dueForm.amount} onChange={e => setDueForm({ ...dueForm, amount: e.target.value })} style={inp} /></div>
-          </div>
-        )}
-
-        {entryMode === 'VEENA_PUSA' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-            <div><label style={{ fontWeight: 600 }}>Quantity (KG)</label><input type="number" min="0" step="0.25" value={vpForm.qtyKg} onChange={e => { const q = Number(e.target.value || 0); setVpForm({ qtyKg: q, amount: Math.round(q * vpRate) }) }} style={inp} /></div>
-            <div><label style={{ fontWeight: 600 }}>Veena Pusa Amount (&#8377;) *</label><input type="number" min="1" step="0.01" value={vpForm.amount} onChange={e => setVpForm({ ...vpForm, amount: e.target.value })} style={inp} /></div>
-          </div>
-        )}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '12px' }}>
+          <div><label style={{ fontWeight: 600, color: '#15803d' }}>Opening Paid (&#8377;)</label><input type="number" min="0" step="0.01" placeholder="0" value={form.openingPaid} onChange={e => setForm({ ...form, openingPaid: e.target.value })} style={inp} /></div>
+          <div><label style={{ fontWeight: 600, color: '#15803d' }}>Milk Paid (&#8377;)</label><input type="number" min="0" step="0.01" placeholder="0" value={form.milkPaid} onChange={e => setForm({ ...form, milkPaid: e.target.value })} style={inp} /></div>
+          <div><label style={{ fontWeight: 600, color: '#15803d' }}>Veena Pusa Paid (&#8377;)</label><input type="number" min="0" step="0.01" placeholder="0" value={form.vpPaid} onChange={e => setForm({ ...form, vpPaid: e.target.value })} style={inp} /></div>
+          <div><label style={{ fontWeight: 600, color: '#dc2626' }}>+ Add Old Due (&#8377;)</label><input type="number" min="0" step="0.01" placeholder="0" value={form.addOldDue} onChange={e => setForm({ ...form, addOldDue: e.target.value })} style={{ ...inp, borderColor: '#fca5a5' }} /></div>
+          <div><label style={{ fontWeight: 600, color: '#d97706' }}>+ Add Veena Pusa (&#8377;)</label><input type="number" min="0" step="0.01" placeholder="0" value={form.addVpBill} onChange={e => setForm({ ...form, addVpBill: e.target.value })} style={{ ...inp, borderColor: '#fcd34d' }} /></div>
+        </div>
 
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
           <input type="text" placeholder="Optional notes..." value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} style={{ ...inp, flex: 1, minWidth: '180px' }} />
-          {entryMode === 'PAYMENT' && <strong>Total: &#8377;{allocated.toFixed(2)}</strong>}
-          <button type="submit" disabled={saving} style={{ padding: '10px 22px', background: entryMode === 'PAYMENT' ? '#0f766e' : entryMode === 'OLD_DUE' ? '#dc2626' : '#d97706', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
-            {saving ? 'Saving...' : entryMode === 'PAYMENT' ? 'Save Payment' : entryMode === 'OLD_DUE' ? '+ Add Due Amount' : '+ Add Veena Pusa Bill'}
+          {totalPaid > 0 && <strong style={{ color: '#15803d' }}>Paid: &#8377;{totalPaid.toFixed(2)}</strong>}
+          {totalAdded > 0 && <strong style={{ color: '#dc2626' }}>Added Due: &#8377;{totalAdded.toFixed(2)}</strong>}
+          <button type="submit" disabled={saving} style={{ padding: '10px 22px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
+            {saving ? 'Saving...' : 'Save Entry'}
           </button>
         </div>
       </form>
