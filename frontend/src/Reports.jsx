@@ -17,15 +17,33 @@ export default function Reports() {
   async function loadReports() {
     setLoading(true)
     try {
-      const mCount = Math.max(3, (year - 2026) * 12 + (month - 10) + 1)
-      const [sumRes, ovRes, trRes] = await Promise.all([
+      const mCount = Math.max(1, (year - 2026) * 12 + (month - 10) + 1)
+      const [sumRes, billRes, ovRes, trRes] = await Promise.all([
         fetch(`${API_URL}/customers-summary`),
+        fetch(`${API_URL}/billing/monthly-summary/${year}/${month}`),
         fetch(`${API_URL}/reports/monthly-overview/${year}/${month}`),
         fetch(`${API_URL}/reports/trends?year=${year}&month=${month}&months=${mCount}`)
       ])
       if (sumRes.ok) setCustomers(await sumRes.json())
-      if (ovRes.ok) setMonthlyRows(await ovRes.json())
-      else setMonthlyRows([])
+      const billJson = billRes.ok ? await billRes.json() : {}
+      const ovJson = ovRes.ok ? await ovRes.json() : []
+      const bRows = Array.isArray(billJson?.Rows) ? billJson.Rows : []
+      if (bRows.some(x => x.Bill)) {
+        setMonthlyRows(bRows.map(x => ({
+          CustomerID: x.CustomerID,
+          CustomerCode: x.CustomerCode,
+          CustomerName: x.CustomerName,
+          MilkQuantity: Number(x.Bill?.MilkQuantity ?? x.TotalMilkQuantity ?? 0),
+          MonthTotal: Number(x.Bill?.MilkTotal || 0) + Number(x.Bill?.VeenaPusaTotal || 0),
+          BillObj: x.Bill || null
+        })))
+      } else {
+        setMonthlyRows(Array.isArray(ovJson) ? ovJson.map(o => ({
+          ...o,
+          MilkQuantity: Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? 0),
+          BillObj: null
+        })) : [])
+      }
       if (trRes.ok) {
         const td = await trRes.json()
         setTrendsData(Array.isArray(td) ? td : [])
@@ -40,10 +58,13 @@ export default function Reports() {
     customers.forEach(c => { custMap[c.CustomerID] = c })
     return monthlyRows.map(r => {
       const c = custMap[r.CustomerID] || {}
+      const b = r.BillObj
       const ab = c.AccountBalances || {}
-      const oldDue = Math.max(0, Number(ab.OpeningBalance || 0))
-      const netBal = Number(ab.OpeningBalance || 0) + Number(ab.Milk || 0) + Number(ab.VeenaPusa || 0)
       const monthBill = Number(r.MonthTotal || 0)
+      const oldDue = b ? Number(b.PreviousOpeningBalance || 0) : Number(ab.OpeningBalance || 0)
+      const netBal = b
+        ? Number(b.TotalAmountDue ?? (oldDue + monthBill))
+        : (Number(ab.OpeningBalance || 0) + Number(ab.Milk || 0) + Number(ab.VeenaPusa || 0))
       const paidApprox = Math.max(0, Math.round((oldDue + monthBill - netBal) * 100) / 100)
       return {
         ...r, CustomerCode: r.CustomerCode || c.CustomerCode || '',
