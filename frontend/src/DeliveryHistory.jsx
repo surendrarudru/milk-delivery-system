@@ -91,6 +91,13 @@ export default function DeliveryHistory({ customer }) {
     if (d.Evening?.DeliveryStatus === 'Delivered') calLitres += Number(d.Evening.MilkQuantity || 0)
   })
 
+  const entries = Array.isArray(ledgerData?.Entries) ? ledgerData.Entries : []
+  const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
+  const priorStart = `${monthPrefix}-01`
+  const priorNet = entries
+    .filter(e => String(e.EntryDate || '') < priorStart)
+    .reduce((sum, e) => sum + (String(e.EntryType || '').toUpperCase() === 'DEBIT' ? Number(e.Amount || 0) : -Number(e.Amount || 0)), 0)
+
   const rate = Number(customer?.MilkRate || 100)
   const bill = billRow?.Bill || null
   const milkQty = bill ? Number(bill.MilkQuantity ?? calLitres) : calLitres
@@ -98,13 +105,6 @@ export default function DeliveryHistory({ customer }) {
   const vpAmt = bill ? Number(bill.VeenaPusaTotal || 0) : 0
   const prevDue = bill ? Number(bill.PreviousOpeningBalance || 0) : Math.max(0, Math.round(priorNet * 100) / 100)
   const monthNetDue = bill ? Number(bill.TotalAmountDue || 0) : (milkAmt + vpAmt)
-
-  const entries = Array.isArray(ledgerData?.Entries) ? ledgerData.Entries : []
-  const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
-  const priorStart = `${monthPrefix}-01`
-  const priorNet = entries
-    .filter(e => String(e.EntryDate || '') < priorStart)
-    .reduce((sum, e) => sum + (String(e.EntryType || '').toUpperCase() === 'DEBIT' ? Number(e.Amount || 0) : -Number(e.Amount || 0)), 0)
   const monthPaid = entries.filter(e => String(e.EntryType || '').toUpperCase() === 'CREDIT' && String(e.EntryDate || '').startsWith(monthPrefix)).reduce((s, e) => s + Number(e.Amount || 0), 0)
   const totalPaidAll = entries.filter(e => String(e.EntryType || '').toUpperCase() === 'CREDIT').reduce((s, e) => s + Number(e.Amount || 0), 0)
   const ab = ledgerData?.AccountBalances || {}
