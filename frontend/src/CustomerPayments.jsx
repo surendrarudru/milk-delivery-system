@@ -133,9 +133,9 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
         )}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
-          <div><label style={{ fontWeight: 700, color: '#15803d' }}>Amount Paid (&#8377;)</label><input type="number" min="0" step="0.01" placeholder="Enter received amount" value={form.amountPaid} onChange={e => setForm({ ...form, amountPaid: e.target.value })} style={{ ...inp, borderColor: '#86efac', fontWeight: 700 }} /></div>
-          <div><label style={{ fontWeight: 600, color: '#dc2626' }}>+ Add Old Due (&#8377;)</label><input type="number" min="0" step="0.01" placeholder="Optional" value={form.addOldDue} onChange={e => setForm({ ...form, addOldDue: e.target.value })} style={{ ...inp, borderColor: '#fca5a5' }} /></div>
-          <div><label style={{ fontWeight: 600, color: '#d97706' }}>+ Add Veena Pusa (&#8377;)</label><input type="number" min="0" step="0.01" placeholder="Optional" value={form.addVpBill} onChange={e => setForm({ ...form, addVpBill: e.target.value })} style={{ ...inp, borderColor: '#fcd34d' }} /></div>
+          <div><label style={{ fontWeight: 700, color: '#15803d' }}>Amount Paid (&#8377;)</label><input type="number" min="0" step="1" onWheel={e => e.currentTarget.blur()} placeholder="Enter received amount" value={form.amountPaid} onChange={e => setForm({ ...form, amountPaid: e.target.value })} style={{ ...inp, borderColor: '#86efac', fontWeight: 700 }} /></div>
+          <div><label style={{ fontWeight: 600, color: '#dc2626' }}>+ Add Old Due (&#8377;)</label><input type="number" min="0" step="1" onWheel={e => e.currentTarget.blur()} placeholder="Optional" value={form.addOldDue} onChange={e => setForm({ ...form, addOldDue: e.target.value })} style={{ ...inp, borderColor: '#fca5a5' }} /></div>
+          <div><label style={{ fontWeight: 600, color: '#d97706' }}>+ Add Veena Pusa (&#8377;)</label><input type="number" min="0" step="1" onWheel={e => e.currentTarget.blur()} placeholder="Optional" value={form.addVpBill} onChange={e => setForm({ ...form, addVpBill: e.target.value })} style={{ ...inp, borderColor: '#fcd34d' }} /></div>
         </div>
 
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
