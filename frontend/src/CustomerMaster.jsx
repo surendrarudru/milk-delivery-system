@@ -1,3 +1,4 @@
+import { API_URL, safeStorage, openWhatsAppMessage } from './utils/dairyShared'
 import { CardGridSkeleton } from './components/LoadingSkeleton'
 import { customerSchema, validateWithSchema } from './validation/schemas'
 import { useEffect, useState, useMemo, useCallback } from 'react'
@@ -6,8 +7,6 @@ import CustomerPayments from './CustomerPayments'
 import CustomerLedger from './CustomerLedger'
 import './CustomerMaster.css'
 
-const isLocal = window.location.hostname === 'localhost' || window.location.hostname.startsWith('192.168.')
-const API_URL = import.meta.env.VITE_API_URL || (isLocal ? 'http://' + window.location.hostname + ':8000' : 'https://milk-delivery-api-bn26.onrender.com')
 
 
 function CustomerMaster() {
