@@ -1,3 +1,4 @@
+import { safeStorage } from './utils/dairyShared'
 import ErrorBoundary from './components/ErrorBoundary'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
@@ -56,7 +57,7 @@ const PATH_TO_TAB = Object.fromEntries(Object.entries(TAB_TO_PATH).map(([k, v]) 
 
 export default function App() {
   const [adminAuth, setAdminAuth] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('mm_admin_auth') || 'null') } catch { return null }
+    try { return JSON.parse(safeStorage.get('mm_admin_auth') || 'null') } catch { return null }
   })
   const [showLoginModal, setShowLoginModal] = useState(false)
   const [loginForm, setLoginForm] = useState({ username: 'staff', pin: '' })
@@ -129,7 +130,7 @@ export default function App() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Invalid Username or PIN')
-      localStorage.setItem('mm_admin_auth', JSON.stringify(data))
+      safeStorage.set('mm_admin_auth', JSON.stringify(data))
       setAdminAuth(data)
       setShowLoginModal(false)
       setTab('dashboard')
@@ -142,7 +143,7 @@ export default function App() {
   }
 
   function logoutAdmin() {
-    localStorage.removeItem('mm_admin_auth')
+    safeStorage.remove('mm_admin_auth')
     setAdminAuth(null)
     setTab('dashboard')
   }
