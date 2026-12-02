@@ -680,8 +680,9 @@ def get_customer_card_balance(customer_id: int):
             if not cust:
                 raise HTTPException(status_code=404, detail="Customer not found")
             bals = get_customer_ledger_balances(conn, customer_id)
-            due = sum(max(v, Decimal("0")) for v in bals.values())
-            adv = sum(max(-v, Decimal("0")) for v in bals.values())
+            net = sum(bals.values())
+            due = net if net > 0 else Decimal("0")
+            adv = -net if net < 0 else Decimal("0")
             st = "DUE" if due > 0 else ("ADVANCE" if adv > 0 else "NO DUE")
             return {"CustomerID": cust.customer_id, "CustomerCode": cust.customer_code, "CustomerName": cust.customer_name, "AccountBalances": bals, "TotalDue": due, "TotalAdvance": adv, "PaymentStatus": st, "StatusAmount": due if due > 0 else adv}
     except HTTPException:
@@ -910,8 +911,9 @@ def get_customers_summary():
         for c in custs:
             d = dict(c._mapping)
             bals = bal_map.get(c.CustomerID, {"OpeningBalance": Decimal("0"), "Milk": Decimal("0"), "VeenaPusa": Decimal("0")})
-            due = sum(max(v, Decimal("0")) for v in bals.values())
-            adv = sum(max(-v, Decimal("0")) for v in bals.values())
+            net = sum(bals.values())
+            due = net if net > 0 else Decimal("0")
+            adv = -net if net < 0 else Decimal("0")
             d["AccountBalances"] = {k: float(v) for k, v in bals.items()}
             d["TotalDue"] = float(due)
             d["TotalAdvance"] = float(adv)
@@ -1408,7 +1410,8 @@ def get_partner_dashboard(today_str: Optional[str] = None):
             due_customers, total_due = [], Decimal("0")
             for c in custs:
                 bals = bal_map.get(c.customer_id, {"OpeningBalance": Decimal("0"), "Milk": Decimal("0"), "VeenaPusa": Decimal("0")})
-                due = sum(max(v, Decimal("0")) for v in bals.values())
+                net = sum(bals.values())
+                due = net if net > 0 else Decimal("0")
                 if due > 0:
                     total_due += due
                     due_customers.append({
