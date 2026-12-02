@@ -1,3 +1,4 @@
+import { safeStorage } from './utils/dairyShared'
 import { useEffect, useMemo, useState } from 'react'
 import './CustomerMaster.css'
 
@@ -62,10 +63,10 @@ export default function MarketingAds() {
   const [liveFestivals, setLiveFestivals] = useState([])
   const [syncStatus, setSyncStatus] = useState('Syncing calendar...')
   const [postersByMode, setPostersByMode] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(POSTER_STORAGE_KEY) || '{}') } catch { return {} }
+    try { return JSON.parse(safeStorage.get(POSTER_STORAGE_KEY) || '{}') } catch { return {} }
   })
   const [sentLog, setSentLog] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') } catch { return {} }
+    try { return JSON.parse(safeStorage.get(STORAGE_KEY) || '{}') } catch { return {} }
   })
   const [autoRunning, setAutoRunning] = useState(false)
   const [autoSentCount, setAutoSentCount] = useState(0)
@@ -150,7 +151,7 @@ export default function MarketingAds() {
     reader.onload = () => {
       const updated = { ...postersByMode, [resolvedMode]: String(reader.result || '') }
       setPostersByMode(updated)
-      try { localStorage.setItem(POSTER_STORAGE_KEY, JSON.stringify(updated)) } catch {}
+      try { safeStorage.set(POSTER_STORAGE_KEY, JSON.stringify(updated)) } catch {}
       setNotice('Poster saved for ' + resolvedMode + ' template!')
     }
     reader.readAsDataURL(file)
@@ -159,7 +160,7 @@ export default function MarketingAds() {
   function removePoster() {
     const updated = { ...postersByMode, [resolvedMode]: '' }
     setPostersByMode(updated)
-    try { localStorage.setItem(POSTER_STORAGE_KEY, JSON.stringify(updated)) } catch {}
+    try { safeStorage.set(POSTER_STORAGE_KEY, JSON.stringify(updated)) } catch {}
   }
 
   function buildTeluguMessage(customer) {
@@ -196,7 +197,7 @@ export default function MarketingAds() {
     const next = { ...sentLog }
     ids.forEach(id => { next[id] = selectedDate })
     setSentLog(next)
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)) } catch {}
+    try { safeStorage.set(STORAGE_KEY, JSON.stringify(next)) } catch {}
   }
 
   const filteredCustomers = customers.filter(c => {
