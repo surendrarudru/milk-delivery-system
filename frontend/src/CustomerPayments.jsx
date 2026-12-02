@@ -127,18 +127,7 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
                 {bal.total > 0 ? `Net Due: \u20B9${bal.total.toFixed(2)}` : bal.total < 0 ? `Advance: \u20B9${Math.abs(bal.total).toFixed(2)}` : 'Net Due: \u20B90.00'}
               </strong>
             </div>
-            {bal.total > 0 && (
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                <button type="button" onClick={() => setForm({ ...form, amountPaid: String(bal.total) })} style={{ padding: '5px 11px', borderRadius: '6px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}>
-                  &#x26A1; Pay Full (&#x20B9;{bal.total})
-                </button>
-                {[1000, 2000].filter(v => v < bal.total).map(v => (
-                  <button key={v} type="button" onClick={() => setForm({ ...form, amountPaid: String(v) })} style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid #d97706', background: '#fff', color: '#92400e', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}>
-                    &#x20B9;{v}
-                  </button>
-                ))}
-              </div>
-            )}
+
           </div>
         )}
 
