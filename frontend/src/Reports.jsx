@@ -25,7 +25,7 @@ export default function Reports() {
       const [sumRes, ovRes, trRes] = await Promise.all([
         fetch(API_URL + '/customers-summary'),
         fetch(API_URL + '/reports/monthly-overview/' + year + '/' + month),
-        fetch(API_URL + '/reports/trends?year=' + year + '&month=' + month + '&months=6')
+        fetch(API_URL + '/reports/trends?year=' + year + '&month=' + month + '&months=' + Math.max(3, (year - 2026) * 12 + (month - 10) + 1))
       ])
       if (!sumRes.ok) throw new Error('Customers summary load failed')
       const sumData = await sumRes.json()
@@ -165,13 +165,13 @@ export default function Reports() {
             <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '18px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '16.5px', color: '#0f172a' }}>?? 6-Month Revenue vs Collections vs Due</h3>
+                  <h3 style={{ margin: 0, fontSize: '16.5px', color: '#0f172a' }}>&#x1F4CA; Revenue vs Collections vs Due (Since Oct 2026)</h3>
                   <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>Monthly Billing, Received Payments & Pending Balance</p>
                 </div>
                 <div style={{ display: 'flex', gap: '10px', fontSize: '11.5px', fontWeight: 700 }}>
-                  <span style={{ color: '#0f766e' }}>? Revenue</span>
-                  <span style={{ color: '#16a34a' }}>? Collected</span>
-                  <span style={{ color: '#dc2626' }}>? Pending Due</span>
+                  <span style={{ color: '#0f766e' }}>&#9632; Revenue</span>
+                  <span style={{ color: '#16a34a' }}>&#9632; Collected</span>
+                  <span style={{ color: '#dc2626' }}>&#9632; Pending Due</span>
                 </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: `repeat(${trendsData.length}, 1fr)`, gap: '8px', alignItems: 'end', height: '190px', padding: '12px 6px 4px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
@@ -195,7 +195,7 @@ export default function Reports() {
 
             <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '18px' }}>
               <div style={{ marginBottom: '10px' }}>
-                <h3 style={{ margin: 0, fontSize: '16.5px', color: '#0f172a' }}>?? 6-Month Milk Volume Trend (Litres)</h3>
+                <h3 style={{ margin: 0, fontSize: '16.5px', color: '#0f172a' }}>&#x1F4C8; Milk Volume Trend in Litres (Since Oct 2026)</h3>
                 <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>Total monthly delivered milk litres across all customers</p>
               </div>
               <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: '190px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
