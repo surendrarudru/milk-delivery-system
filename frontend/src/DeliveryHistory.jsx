@@ -1,6 +1,5 @@
-import { API_URL, TELUGU_MONTHS } from './utils/dairyShared'
+import { API_URL } from './utils/dairyShared'
 import { useEffect, useState } from 'react'
-import './DeliveryHistory.css'
 
 export default function DeliveryHistory({ customer }) {
   const now = new Date()
@@ -19,7 +18,6 @@ export default function DeliveryHistory({ customer }) {
 
   const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
   const monthName = monthNames[month - 1]
-  const teMonthName = TELUGU_MONTHS[month - 1]
   const daysInMonth = new Date(year, month, 0).getDate()
   const firstDayOfWeek = new Date(year, month - 1, 1).getDay()
   const todayStr = new Date().toLocaleDateString('en-CA')
@@ -108,6 +106,13 @@ export default function DeliveryHistory({ customer }) {
   const ab = ledgerData?.AccountBalances || {}
   const overallNet = Number(ab.OpeningBalance || 0) + Number(ab.Milk || 0) + Number(ab.VeenaPusa || 0)
 
+  const cellStyles = {
+    green: { background: '#dcfce7', border: '1.5px solid #4ade80', color: '#14532d', badgeBg: '#16a34a', badgeColor: '#fff' },
+    yellow: { background: '#fef9c3', border: '1.5px solid #facc15', color: '#713f12', badgeBg: '#ca8a04', badgeColor: '#fff' },
+    red: { background: '#fee2e2', border: '1.5px solid #f87171', color: '#7f1d1d', badgeBg: '#dc2626', badgeColor: '#fff' },
+    grey: { background: '#f8fafc', border: '1px solid #e2e8f0', color: '#94a3b8', badgeBg: 'transparent', badgeColor: '#94a3b8' }
+  }
+
   const cells = []
   for (let i = 0; i < firstDayOfWeek; i++) cells.push({ empty: true, key: `e-${i}` })
   for (let d = 1; d <= daysInMonth; d++) {
@@ -118,11 +123,10 @@ export default function DeliveryHistory({ customer }) {
     if (dayObj?.Evening?.DeliveryStatus === 'Delivered') qty += Number(dayObj.Evening.MilkQuantity || 0)
     const isFuture = ds > todayStr
     const defQty = Number(customer?.DefaultMilkQuantity || 0)
-    let color = 'Grey'
-    if (!isFuture) color = qty === 0 ? 'Red' : (defQty > 0 && Math.abs(qty - defQty) > 0.01 ? 'Yellow' : 'Green')
+    let color = 'grey'
+    if (!isFuture) color = qty === 0 ? 'red' : (defQty > 0 && Math.abs(qty - defQty) > 0.01 ? 'yellow' : 'green')
     cells.push({ day: d, ds, qty, color, isFuture, key: ds })
   }
-
   return (
     <div style={{ display: 'grid', gap: '16px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
@@ -147,10 +151,10 @@ export default function DeliveryHistory({ customer }) {
               </div>
             </div>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => loadGridForSession('Morning')} style={{ padding: '7px 12px', borderRadius: '7px', border: '1px solid #cbd5e1', fontWeight: 700, cursor: 'pointer', background: gridSession === 'Morning' ? '#fef3c7' : '#fff', color: '#92400e' }}>&#x1F305; Morning</button>
-              <button type="button" onClick={() => loadGridForSession('Evening')} style={{ padding: '7px 12px', borderRadius: '7px', border: '1px solid #cbd5e1', fontWeight: 700, cursor: 'pointer', background: gridSession === 'Evening' ? '#e0e7ff' : '#fff', color: '#3730a3' }}>&#x1F306; Evening</button>
-              <button type="button" onClick={() => fillAllGrid(customer?.DefaultMilkQuantity || 0.5)} style={{ padding: '7px 12px', borderRadius: '7px', border: 'none', fontWeight: 700, cursor: 'pointer', background: '#16a34a', color: '#fff' }}>&#x2713; Fill All ({customer?.DefaultMilkQuantity || 0.5}L)</button>
-              <button type="button" onClick={() => fillAllGrid(0)} style={{ padding: '7px 12px', borderRadius: '7px', border: 'none', fontWeight: 700, cursor: 'pointer', background: '#dc2626', color: '#fff' }}>&#x2715; All Absent (0L)</button>
+              <button type="button" onClick={() => loadGridForSession('Morning')} style={{ padding: '7px 12px', borderRadius: '7px', border: '1px solid #cbd5e1', fontWeight: 700, cursor: 'pointer', background: gridSession === 'Morning' ? '#fef3c7' : '#fff', color: '#92400e' }}>Morning</button>
+              <button type="button" onClick={() => loadGridForSession('Evening')} style={{ padding: '7px 12px', borderRadius: '7px', border: '1px solid #cbd5e1', fontWeight: 700, cursor: 'pointer', background: gridSession === 'Evening' ? '#e0e7ff' : '#fff', color: '#3730a3' }}>Evening</button>
+              <button type="button" onClick={() => fillAllGrid(customer?.DefaultMilkQuantity || 0.5)} style={{ padding: '7px 12px', borderRadius: '7px', border: 'none', fontWeight: 700, cursor: 'pointer', background: '#16a34a', color: '#fff' }}>Fill All ({customer?.DefaultMilkQuantity || 0.5}L)</button>
+              <button type="button" onClick={() => fillAllGrid(0)} style={{ padding: '7px 12px', borderRadius: '7px', border: 'none', fontWeight: 700, cursor: 'pointer', background: '#dc2626', color: '#fff' }}>All Absent (0L)</button>
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))', gap: '8px', marginBottom: '14px' }}>
@@ -173,40 +177,52 @@ export default function DeliveryHistory({ customer }) {
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
             <button type="button" onClick={() => setGridEditMode(false)} disabled={savingGrid} style={{ padding: '10px 16px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
-            <button type="button" onClick={saveQuickMonthGrid} disabled={savingGrid} style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>{savingGrid ? 'Saving Full Month...' : `\u{1F4BE} Save ${monthName} ${year} Grid`}</button>
+            <button type="button" onClick={saveQuickMonthGrid} disabled={savingGrid} style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>{savingGrid ? 'Saving Full Month...' : `Save ${monthName} ${year} Grid`}</button>
           </div>
         </div>
       )}
 
-      <div className="dh-calendar-container">
-        <div className="dh-calendar-header">
-          <button type="button" className="dh-nav-btn" onClick={prevMonth}>&lt;</button>
-          <span className="dh-month-title">{monthName} {year} ({teMonthName})</span>
-          <button type="button" className="dh-nav-btn" onClick={nextMonth}>&gt;</button>
+      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+          <button type="button" onClick={prevMonth} style={{ padding: '6px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', fontWeight: 800, cursor: 'pointer' }}>&lt;</button>
+          <span style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a' }}>{monthName} {year}</span>
+          <button type="button" onClick={nextMonth} style={{ padding: '6px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', fontWeight: 800, cursor: 'pointer' }}>&gt;</button>
         </div>
         {loading ? <p style={{ textAlign: 'center', padding: '18px' }}>Loading calendar...</p> : (
-          <div className="dh-calendar-grid">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(w => <div key={w} className="dh-weekday">{w}</div>)}
-            {cells.map(c => c.empty ? <div key={c.key} className="dh-day-cell empty" /> : (
-              <div key={c.key} className={`dh-day-cell ${c.color.toLowerCase()}`}>
-                <span className="dh-day-num">{c.day}</span>
-                {!c.isFuture && <span className="dh-day-qty">{c.qty > 0 ? `${c.qty}L` : '\u2715'}</span>}
-              </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: '6px' }}>
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w, i) => (
+              <div key={w} style={{ textAlign: 'center', fontSize: '12px', fontWeight: 800, color: i === 0 ? '#dc2626' : '#475569', paddingBottom: '4px' }}>{w}</div>
             ))}
+            {cells.map(c => {
+              if (c.empty) return <div key={c.key} style={{ minHeight: '56px' }} />
+              const st = cellStyles[c.color]
+              return (
+                <div key={c.key} style={{ background: st.background, border: st.border, borderRadius: '10px', padding: '6px 4px', minHeight: '58px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 800, color: st.color }}>{c.day}</span>
+                  {!c.isFuture ? (
+                    <span style={{ fontSize: '11.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '999px', background: st.badgeBg, color: st.badgeColor }}>
+                      {c.qty > 0 ? `${c.qty}L` : '\u2715'}
+                    </span>
+                  ) : (
+                    <span style={{ fontSize: '11px', color: '#94a3b8' }}>&mdash;</span>
+                  )}
+                </div>
+              )
+            })}
           </div>
         )}
-        <div className="dh-legend">
-          <span><i className="dot green" /> Default Quantity</span>
-          <span><i className="dot red" /> Absent (0L)</span>
-          <span><i className="dot yellow" /> Quantity Changed</span>
-          <span><i className="dot grey" /> Future Date</span>
+        <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '14px', fontSize: '12px', fontWeight: 700, color: '#475569' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}><i style={{ width: '11px', height: '11px', borderRadius: '3px', background: '#4ade80', display: 'inline-block' }} /> Default Qty</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}><i style={{ width: '11px', height: '11px', borderRadius: '3px', background: '#f87171', display: 'inline-block' }} /> Absent (0L)</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}><i style={{ width: '11px', height: '11px', borderRadius: '3px', background: '#facc15', display: 'inline-block' }} /> Qty Changed</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}><i style={{ width: '11px', height: '11px', borderRadius: '3px', background: '#cbd5e1', display: 'inline-block' }} /> Future Date</span>
         </div>
       </div>
       <div style={{ borderRadius: '16px', overflow: 'hidden', border: '2px solid #0f4c2e', background: '#fffbeb', boxShadow: '0 4px 14px rgba(15,76,46,0.08)' }}>
         <div style={{ background: 'linear-gradient(135deg, #0f4c2e 0%, #15803d 100%)', color: '#fff', padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
           <div>
-            <div style={{ fontSize: '16px', fontWeight: 800 }}>&#x1F9FE; {teMonthName} {year} &mdash; &#3114;&#3134;&#3122; &#3116;&#3135;&#3122;&#3149;&#3122;&#3137; &amp; &#3098;&#3142;&#3122;&#3149;&#3122;&#3135;&#3074;&#3114;&#3137;&#3122; &#3125;&#3135;&#3125;&#3120;&#3134;&#3122;&#3137;</div>
-            <div style={{ fontSize: '12.5px', opacity: 0.9 }}>{customer?.CustomerName} ({customer?.CustomerCode}) &bull; &#3122;&#3136;&#3103;&#3120;&#3149; &#3111;&#3120;: &#8377;{rate.toFixed(2)}</div>
+            <div style={{ fontSize: '16px', fontWeight: 800 }}>&#x1F9FE; {monthName} {year} &mdash; Monthly Bill &amp; Payment Summary</div>
+            <div style={{ fontSize: '12.5px', opacity: 0.9 }}>{customer?.CustomerName} ({customer?.CustomerCode}) &bull; Milk Rate: &#8377;{rate.toFixed(2)}/L</div>
           </div>
           <span style={{ padding: '4px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: 800, background: bill?.BillStatus === 'Finalized' ? '#fef08a' : '#dcfce7', color: '#14532d' }}>
             {bill ? (bill.BillStatus === 'Finalized' ? 'Finalized Bill' : 'Draft Bill') : 'Live Running Month'}
@@ -216,31 +232,31 @@ export default function DeliveryHistory({ customer }) {
         <div style={{ padding: '16px 18px', display: 'grid', gap: '14px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
             <div style={{ background: '#fff', padding: '12px', borderRadius: '10px', border: '1px solid #fde68a' }}>
-              <div style={{ fontSize: '12px', color: '#78350f', fontWeight: 700 }}>&#3118;&#3146;&#3108;&#3149;&#3108;&#3074; &#3114;&#3134;&#3122;&#3137; ({teMonthName})</div>
+              <div style={{ fontSize: '12px', color: '#78350f', fontWeight: 700 }}>Total Milk ({monthName})</div>
               <div style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', marginTop: '3px' }}>{Number(milkQty).toFixed(2)} L</div>
               <div style={{ fontSize: '12.5px', color: '#15803d', fontWeight: 700 }}>&#8377;{milkAmt.toFixed(2)}</div>
             </div>
 
             <div style={{ background: '#fff', padding: '12px', borderRadius: '10px', border: '1px solid #fde68a' }}>
-              <div style={{ fontSize: '12px', color: '#78350f', fontWeight: 700 }}>&#3114;&#3134;&#3108; &#3116;&#3093;&#3134;&#3119;&#3135; (Old Due)</div>
+              <div style={{ fontSize: '12px', color: '#78350f', fontWeight: 700 }}>Previous Old Due</div>
               <div style={{ fontSize: '18px', fontWeight: 800, color: prevDue > 0 ? '#b45309' : '#64748b', marginTop: '3px' }}>&#8377;{prevDue.toFixed(2)}</div>
-              {vpAmt > 0 && <div style={{ fontSize: '12px', color: '#92400e', fontWeight: 700 }}>&#3125;&#3142;&#3112;&#3149;&#3112;&#3114;&#3138;&#3128;: &#8377;{vpAmt.toFixed(2)}</div>}
+              {vpAmt > 0 && <div style={{ fontSize: '12px', color: '#92400e', fontWeight: 700 }}>Veena Pusa: &#8377;{vpAmt.toFixed(2)}</div>}
             </div>
 
             <div style={{ background: '#fff', padding: '12px', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
-              <div style={{ fontSize: '12px', color: '#166534', fontWeight: 700 }}>{teMonthName} &#3098;&#3142;&#3122;&#3149;&#3122;&#3135;&#3074;&#3098;&#3135;&#3112;&#3110;&#3135;</div>
+              <div style={{ fontSize: '12px', color: '#166534', fontWeight: 700 }}>{monthName} Paid</div>
               <div style={{ fontSize: '18px', fontWeight: 800, color: '#15803d', marginTop: '3px' }}>&#8377;{monthPaid.toFixed(2)}</div>
-              <div style={{ fontSize: '12px', color: '#475569' }}>&#3080; &#3112;&#3142;&#3122; &#3116;&#3135;&#3122;&#3149;&#3122;&#3137; &#3112;&#3135;&#3093;&#3120; &#3116;&#3093;&#3134;&#3119;&#3135;: &#8377;{monthNetDue.toFixed(2)}</div>
+              <div style={{ fontSize: '12px', color: '#475569' }}>Month Bill Balance: &#8377;{monthNetDue.toFixed(2)}</div>
             </div>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', padding: '12px 16px', borderRadius: '12px', background: overallNet > 0.01 ? '#fef2f2' : '#dcfce7', border: overallNet > 0.01 ? '1.5px solid #fca5a5' : '1.5px solid #86efac' }}>
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>&#3079;&#3114;&#3149;&#3114;&#3103;&#3135;&#3125;&#3120;&#3093;&#3137; &#3118;&#3146;&#3108;&#3149;&#3108;&#3074; &#3098;&#3142;&#3122;&#3149;&#3122;&#3135;&#3074;&#3098;&#3135;&#3112;&#3110;&#3135; (Overall Total Paid)</div>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>Overall Total Paid (All Months)</div>
               <div style={{ fontSize: '17px', fontWeight: 800, color: '#15803d' }}>&#8377;{totalPaidAll.toFixed(2)}</div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>&#3118;&#3146;&#3108;&#3149;&#3108;&#3074; &#3098;&#3142;&#3122;&#3149;&#3122;&#3135;&#3074;&#3098;&#3125;&#3122;&#3128;&#3135;&#3112; &#3116;&#3093;&#3134;&#3119;&#3135; (Overall Net Balance)</div>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>Overall Net Balance Due</div>
               <div style={{ fontSize: '20px', fontWeight: 900, color: overallNet > 0.01 ? '#dc2626' : '#15803d' }}>
                 {overallNet > 0.01 ? `\u20B9${overallNet.toFixed(2)} DUE` : overallNet < -0.01 ? `\u20B9${Math.abs(overallNet).toFixed(2)} ADVANCE` : 'PAID (\u20B90.00)'}
               </div>
