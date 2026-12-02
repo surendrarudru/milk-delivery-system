@@ -313,7 +313,7 @@ export default function MonthlyBilling() {
       const prevMonthLabel = `${['జనవరి', 'ఫిబ్రవరి', 'మార్చి', 'ఏప్రిల్', 'మే', 'జూన్', 'జూలై', 'ఆగస్టు', 'సెప్టెంబర్', 'అక్టోబర్', 'నవంబర్', 'డిసెంబర్'][prevM - 1]} ${prevY}`
       const prevDueLine = p.prevTotal > 0.01 ? `${prevMonthLabel} \u{1F5D3}\u{FE0F} పాత బకాయి: ₹${p.prevTotal.toFixed(2)}\n` : ''
       const text = `నమస్తే *${cust.CustomerName}* గారు \u{1F64F}\n${teMonthLabel} \u{1F5D3}\u{FE0F} మీ పాల బిల్లు \u{1F9FE} వివరాలను పంపిస్తున్నాము:\n\u{1F95B} మొత్తం పాలు: ${Number(p.milkQty.toFixed(2))} లీటర్లు\n\u{1F4DD} ఈ నెల బిల్లు: ₹${Number(bill.MilkTotal || 0).toFixed(2)}${vpLine}\n${prevDueLine}\u{1F4CC} చెల్లించవలసిన మొత్తం: ₹${p.totalDue.toFixed(2)}\nదయచేసి సకాలంలో చెల్లించగలరు. ధన్యవాదాలు!`
-      window.open(['https:/', 'wa.me', '91' + clean.slice(-10)].join('/') + '?text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer')
+      openWhatsAppMessage(clean, text)
     } catch (e) {
       showNotice('Share error: ' + e.message, true)
     }

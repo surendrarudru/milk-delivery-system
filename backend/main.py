@@ -142,10 +142,12 @@ def add_customer(customer: CustomerCreate):
             # Calculate next route order per session to avoid duplicates
             if data["MorningDelivery"] and data["IsActive"]:
                 nxt_ord = conn.execute(text("SELECT COALESCE(MAX(route_order), 0) + 1 FROM customer_routes WHERE session_type = 'Morning'"), ).scalar_one()
-                conn.execute(text("INSERT INTO customer_routes (route_id, customer_id, session_type, route_order, is_active) VALUES (NULL, :cid, 'Morning', :ro, TRUE)"), {"cid": cid, "ro": nxt_ord})
+                nxt_rid = conn.execute(text("SELECT COALESCE(MAX(route_id), 0) + 1 FROM customer_routes")).scalar_one()
+                conn.execute(text("INSERT INTO customer_routes (route_id, customer_id, session_type, route_order, is_active) VALUES (:rid, :cid, 'Morning', :ro, TRUE)"), {"rid": nxt_rid, "cid": cid, "ro": nxt_ord})
             if data["EveningDelivery"] and data["IsActive"]:
                 nxt_ord = conn.execute(text("SELECT COALESCE(MAX(route_order), 0) + 1 FROM customer_routes WHERE session_type = 'Evening'"), ).scalar_one()
-                conn.execute(text("INSERT INTO customer_routes (route_id, customer_id, session_type, route_order, is_active) VALUES (NULL, :cid, 'Evening', :ro, TRUE)"), {"cid": cid, "ro": nxt_ord})
+                nxt_rid = conn.execute(text("SELECT COALESCE(MAX(route_id), 0) + 1 FROM customer_routes")).scalar_one()
+                conn.execute(text("INSERT INTO customer_routes (route_id, customer_id, session_type, route_order, is_active) VALUES (:rid, :cid, 'Evening', :ro, TRUE)"), {"rid": nxt_rid, "cid": cid, "ro": nxt_ord})
         return {"message": "Customer added successfully", "CustomerID": cid}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -1123,6 +1125,10 @@ def describe_audit_action(method: str, path: str, body: dict):
         return "Daily Delivery", f"Completed & locked {parts[-2]} session for {parts[-3]}"
     if path.startswith("/delivery/correction/"):
         return "Delivery Correction", f"Corrected delivery record #{path.split('/')[-1]} -> {body.get('DeliveryStatus')} ({body.get('MilkQuantity', 0)}L)"
+    if path == "/addons/old-due":
+        return "Add-on Due", f"Added due ?{body.get('Amount', 0)} for Customer ID #{body.get('CustomerID')}"
+    if path.endswith("/delivery-month-bulk"):
+        return "Daily Delivery", f"Bulk month grid update ({body.get('Session', '')}) for Customer ID #{path.split('/')[-2]}"
     if path == "/addons/veenapusa":
         return "Add-on Bill", f"Added Veena Pusa bill ₹{body.get('Amount', 0)} for Customer ID #{body.get('CustomerID')}"
     if path == "/payments":
