@@ -96,11 +96,15 @@ export default function DeliveryHistory({ customer }) {
   const milkQty = bill ? Number(bill.MilkQuantity ?? calLitres) : calLitres
   const milkAmt = bill ? Number(bill.MilkTotal || 0) : Math.round(calLitres * rate * 100) / 100
   const vpAmt = bill ? Number(bill.VeenaPusaTotal || 0) : 0
-  const prevDue = bill ? Number(bill.PreviousOpeningBalance || 0) : 0
+  const prevDue = bill ? Number(bill.PreviousOpeningBalance || 0) : Math.max(0, Math.round(priorNet * 100) / 100)
   const monthNetDue = bill ? Number(bill.TotalAmountDue || 0) : (milkAmt + vpAmt)
 
   const entries = Array.isArray(ledgerData?.Entries) ? ledgerData.Entries : []
   const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
+  const priorStart = `${monthPrefix}-01`
+  const priorNet = entries
+    .filter(e => String(e.EntryDate || '') < priorStart)
+    .reduce((sum, e) => sum + (String(e.EntryType || '').toUpperCase() === 'DEBIT' ? Number(e.Amount || 0) : -Number(e.Amount || 0)), 0)
   const monthPaid = entries.filter(e => String(e.EntryType || '').toUpperCase() === 'CREDIT' && String(e.EntryDate || '').startsWith(monthPrefix)).reduce((s, e) => s + Number(e.Amount || 0), 0)
   const totalPaidAll = entries.filter(e => String(e.EntryType || '').toUpperCase() === 'CREDIT').reduce((s, e) => s + Number(e.Amount || 0), 0)
   const ab = ledgerData?.AccountBalances || {}
@@ -238,7 +242,7 @@ export default function DeliveryHistory({ customer }) {
             </div>
 
             <div style={{ background: '#fff', padding: '12px', borderRadius: '10px', border: '1px solid #fde68a' }}>
-              <div style={{ fontSize: '12px', color: '#78350f', fontWeight: 700 }}>Previous Old Due</div>
+              <div style={{ fontSize: '12px', color: '#78350f', fontWeight: 700 }}>Previous Month Due</div>
               <div style={{ fontSize: '18px', fontWeight: 800, color: prevDue > 0 ? '#b45309' : '#64748b', marginTop: '3px' }}>&#8377;{prevDue.toFixed(2)}</div>
               {vpAmt > 0 && <div style={{ fontSize: '12px', color: '#92400e', fontWeight: 700 }}>Veena Pusa: &#8377;{vpAmt.toFixed(2)}</div>}
             </div>
