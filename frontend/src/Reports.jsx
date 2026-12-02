@@ -29,14 +29,19 @@ export default function Reports() {
       const ovJson = ovRes.ok ? await ovRes.json() : []
       const bRows = Array.isArray(billJson?.Rows) ? billJson.Rows : []
       if (bRows.some(x => x.Bill)) {
-        setMonthlyRows(bRows.map(x => ({
-          CustomerID: x.CustomerID,
-          CustomerCode: x.CustomerCode,
-          CustomerName: x.CustomerName,
-          MilkQuantity: Number(x.Bill?.MilkQuantity ?? x.TotalMilkQuantity ?? 0),
-          MonthTotal: Number(x.Bill?.MilkTotal || 0) + Number(x.Bill?.VeenaPusaTotal || 0),
-          BillObj: x.Bill || null
-        })))
+        const ovMap = {}
+        if (Array.isArray(ovJson)) ovJson.forEach(o => { ovMap[o.CustomerID] = o })
+        setMonthlyRows(bRows.map(x => {
+          const ov = ovMap[x.CustomerID] || {}
+          return {
+            CustomerID: x.CustomerID,
+            CustomerCode: x.CustomerCode,
+            CustomerName: x.CustomerName,
+            MilkQuantity: Number(x.Bill?.MilkQuantity ?? ov.TotalMilkQuantity ?? ov.MilkQuantity ?? 0),
+            MonthTotal: Number(x.Bill?.MilkTotal || 0) + Number(x.Bill?.VeenaPusaTotal || 0),
+            BillObj: x.Bill || null
+          }
+        }))
       } else {
         setMonthlyRows(Array.isArray(ovJson) ? ovJson.map(o => ({
           ...o,
@@ -77,6 +82,8 @@ export default function Reports() {
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase()
     return mergedRows.filter(r => {
+      const isInactive = r.FullCust && r.FullCust.IsActive === false
+      if (isInactive && Math.abs(r.NetDue) <= 0.01 && r.MonthBill <= 0.01) return false
       if (dueFilter === 'DUE' && r.NetDue <= 0.01) return false
       if (dueFilter === 'PAID' && r.NetDue > 0.01) return false
       if (!q) return true
