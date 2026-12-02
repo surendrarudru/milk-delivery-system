@@ -126,7 +126,7 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
         {custId && (
           <div style={{ display: 'flex', alignItems: 'center', padding: '10px 14px', background: bal.total > 0 ? '#fef3c7' : '#dcfce7', borderRadius: '8px', fontSize: '14.5px' }}>
             <strong style={{ color: bal.total > 0 ? '#b45309' : '#15803d' }}>
-              {bal.total > 0 ? `Total Bill Due: ?${bal.total.toFixed(2)}` : bal.total < 0 ? `Advance Balance: ?${Math.abs(bal.total).toFixed(2)}` : 'No Due (?0.00)'}
+              {bal.total > 0 ? `Total Bill Due: \u20B9${bal.total.toFixed(2)}` : bal.total < 0 ? `Advance Balance: \u20B9${Math.abs(bal.total).toFixed(2)}` : 'No Due (\u20B90.00)'}
             </strong>
           </div>
         )}
