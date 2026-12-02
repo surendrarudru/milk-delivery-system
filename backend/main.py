@@ -987,6 +987,96 @@ def finalize_all_monthly_bills(year: int, month: int):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+
+@app.get("/reports/trends")
+def get_reports_trends(year: int = 2026, month: int = 12, months: int = 6):
+    months = max(3, min(12, months))
+    periods = []
+    cy, cm = year, month
+    for _ in range(months):
+        periods.append((cy, cm))
+        cm -= 1
+        if cm == 0:
+            cm = 12
+            cy -= 1
+    periods.reverse()
+
+    start_y, start_m = periods[0]
+    sd = date(start_y, start_m, 1)
+    ed = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+
+    try:
+        with engine.connect() as conn:
+            deliv = conn.execute(text("""
+                SELECT EXTRACT(YEAR FROM delivery_date)::int AS y,
+                       EXTRACT(MONTH FROM delivery_date)::int AS m,
+                       COALESCE(SUM(milk_quantity), 0) AS litres,
+                       COALESCE(SUM(milk_quantity * milk_rate), 0) AS milk_rev,
+                       COALESCE(SUM(venna_pusa_quantity * venna_pusa_rate), 0) AS vp_rev
+                FROM delivery_details
+                WHERE delivery_date >= :sd AND delivery_date < :ed
+                GROUP BY 1, 2
+            """), {"sd": sd, "ed": ed}).fetchall()
+
+            vp_addons = conn.execute(text("""
+                SELECT EXTRACT(YEAR FROM entry_date)::int AS y,
+                       EXTRACT(MONTH FROM entry_date)::int AS m,
+                       COALESCE(SUM(amount), 0) AS addon_amt
+                FROM ledger_entries
+                WHERE category = 'VeenaPusa' AND entry_type = 'DEBIT'
+                  AND reference_id IS NULL AND entry_date >= :sd AND entry_date < :ed
+                GROUP BY 1, 2
+            """), {"sd": sd, "ed": ed}).fetchall()
+
+            pays = conn.execute(text("""
+                SELECT EXTRACT(YEAR FROM payment_date)::int AS y,
+                       EXTRACT(MONTH FROM payment_date)::int AS m,
+                       COALESCE(SUM(total_paid), 0) AS collected
+                FROM customer_payments
+                WHERE payment_date >= :sd AND payment_date < :ed
+                GROUP BY 1, 2
+            """), {"sd": sd, "ed": ed}).fetchall()
+
+            bills = conn.execute(text("""
+                SELECT bill_year AS y, bill_month AS m,
+                       COALESCE(SUM(total_amount_due), 0) AS billed_due
+                FROM monthly_bills
+                WHERE (bill_year * 12 + bill_month) >= :s_idx
+                  AND (bill_year * 12 + bill_month) <= :e_idx
+                GROUP BY 1, 2
+            """), {"s_idx": start_y * 12 + start_m, "e_idx": year * 12 + month}).fetchall()
+
+        d_map = {(r.y, r.m): r for r in deliv}
+        va_map = {(r.y, r.m): float(r.addon_amt or 0) for r in vp_addons}
+        p_map = {(r.y, r.m): float(r.collected or 0) for r in pays}
+        b_map = {(r.y, r.m): float(r.billed_due or 0) for r in bills}
+
+        m_names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        out = []
+        for py, pm in periods:
+            dr = d_map.get((py, pm))
+            litres = float(dr.litres or 0) if dr else 0.0
+            milk_rev = float(dr.milk_rev or 0) if dr else 0.0
+            vp_rev = (float(dr.vp_rev or 0) if dr else 0.0) + va_map.get((py, pm), 0.0)
+            total_rev = round(milk_rev + vp_rev, 2)
+            collected = round(p_map.get((py, pm), 0.0), 2)
+            due = round(b_map[(py, pm)] if (py, pm) in b_map else max(0.0, total_rev - collected), 2)
+            out.append({
+                "Year": py,
+                "Month": pm,
+                "Label": f"{m_names[pm - 1]} {str(py)[2:]}",
+                "MilkLitres": round(litres, 2),
+                "MilkRevenue": round(milk_rev, 2),
+                "VeenaPusaRevenue": round(vp_rev, 2),
+                "TotalRevenue": total_rev,
+                "Collected": collected,
+                "PendingDue": due
+            })
+        return out
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.get("/reports/monthly-overview/{year}/{month}")
 def get_reports_monthly_overview(year: int, month: int):
     sd = date(year, month, 1)

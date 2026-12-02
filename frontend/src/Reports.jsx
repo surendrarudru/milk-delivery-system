@@ -10,6 +10,7 @@ export default function Reports() {
   const [customers, setCustomers] = useState([])
   const [balances, setBalances] = useState({})
   const [monthlySummaries, setMonthlySummaries] = useState([])
+  const [trendsData, setTrendsData] = useState([])
   const [balanceFilter, setBalanceFilter] = useState('All')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
@@ -21,9 +22,10 @@ export default function Reports() {
   async function loadReportsData() {
     setLoading(true); setError('')
     try {
-      const [sumRes, ovRes] = await Promise.all([
+      const [sumRes, ovRes, trRes] = await Promise.all([
         fetch(API_URL + '/customers-summary'),
-        fetch(API_URL + '/reports/monthly-overview/' + year + '/' + month)
+        fetch(API_URL + '/reports/monthly-overview/' + year + '/' + month),
+        fetch(API_URL + '/reports/trends?year=' + year + '&month=' + month + '&months=6')
       ])
       if (!sumRes.ok) throw new Error('Customers summary load failed')
       const sumData = await sumRes.json()
@@ -36,6 +38,10 @@ export default function Reports() {
         setMonthlySummaries(Array.isArray(ovData) ? ovData : [])
       } else {
         setMonthlySummaries([])
+      }
+      if (trRes && trRes.ok) {
+        const trData = await trRes.json()
+        setTrendsData(Array.isArray(trData) ? trData : [])
       }
     } catch (err) { setError(err.message || 'Reports load failed') } finally { setLoading(false) }
   }
@@ -139,6 +145,89 @@ export default function Reports() {
           <span style={{ marginTop: '4px', color: '#15803d' }}>{fmtINR(totalVeenaRevenue)}</span>
         </div>
       </div>
+
+      {trendsData.length > 0 && (() => {
+        const maxMoney = Math.max(1000, ...trendsData.flatMap(d => [d.TotalRevenue, d.Collected, d.PendingDue]))
+        const maxLitres = Math.max(10, ...trendsData.map(d => d.MilkLitres))
+        const svgW = 540, svgH = 210, padL = 48, padR = 16, padT = 18, padB = 34
+        const plotW = svgW - padL - padR, plotH = svgH - padT - padB
+        const stepX = plotW / Math.max(1, trendsData.length - 1)
+        const pts = trendsData.map((d, idx) => {
+          const x = padL + (trendsData.length === 1 ? plotW / 2 : idx * stepX)
+          const y = padT + plotH - (d.MilkLitres / maxLitres) * plotH
+          return { x, y, ...d }
+        })
+        const polyPts = pts.map(p => `${p.x},${p.y}`).join(' ')
+        const areaPts = `${pts[0].x},${padT + plotH} ${polyPts} ${pts[pts.length - 1].x},${padT + plotH}`
+
+        return (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: '18px', marginBottom: '22px' }}>
+            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '18px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '16.5px', color: '#0f172a' }}>?? 6-Month Revenue vs Collections vs Due</h3>
+                  <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>Monthly Billing, Received Payments & Pending Balance</p>
+                </div>
+                <div style={{ display: 'flex', gap: '10px', fontSize: '11.5px', fontWeight: 700 }}>
+                  <span style={{ color: '#0f766e' }}>? Revenue</span>
+                  <span style={{ color: '#16a34a' }}>? Collected</span>
+                  <span style={{ color: '#dc2626' }}>? Pending Due</span>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${trendsData.length}, 1fr)`, gap: '8px', alignItems: 'end', height: '190px', padding: '12px 6px 4px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                {trendsData.map(d => {
+                  const hRev = Math.max(4, Math.round((d.TotalRevenue / maxMoney) * 135))
+                  const hCol = Math.max(4, Math.round((d.Collected / maxMoney) * 135))
+                  const hDue = Math.max(4, Math.round((d.PendingDue / maxMoney) * 135))
+                  return (
+                    <div key={d.Label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-end', gap: '3px', height: '142px' }} title={`${d.Label}: Revenue ?${d.TotalRevenue} | Collected ?${d.Collected} | Due ?${d.PendingDue}`}>
+                        <div style={{ width: '12px', height: `${hRev}px`, background: '#0f766e', borderRadius: '4px 4px 0 0' }} />
+                        <div style={{ width: '12px', height: `${hCol}px`, background: '#16a34a', borderRadius: '4px 4px 0 0' }} />
+                        <div style={{ width: '12px', height: `${hDue}px`, background: '#dc2626', borderRadius: '4px 4px 0 0' }} />
+                      </div>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#334155' }}>{d.Label}</span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '18px' }}>
+              <div style={{ marginBottom: '10px' }}>
+                <h3 style={{ margin: 0, fontSize: '16.5px', color: '#0f172a' }}>?? 6-Month Milk Volume Trend (Litres)</h3>
+                <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>Total monthly delivered milk litres across all customers</p>
+              </div>
+              <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: '190px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                <defs>
+                  <linearGradient id="milkAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#0f766e" stopOpacity="0.28" />
+                    <stop offset="100%" stopColor="#0f766e" stopOpacity="0.02" />
+                  </linearGradient>
+                </defs>
+                {[0, 0.5, 1].map((t, i) => {
+                  const gy = padT + plotH - t * plotH
+                  return (
+                    <g key={i}>
+                      <line x1={padL} y1={gy} x2={svgW - padR} y2={gy} stroke="#cbd5e1" strokeDasharray="3 3" strokeWidth="1" />
+                      <text x={padL - 6} y={gy + 4} textAnchor="end" fontSize="10.5" fill="#64748b" fontWeight="700">{Math.round(t * maxLitres)}L</text>
+                    </g>
+                  )
+                })}
+                <polygon points={areaPts} fill="url(#milkAreaGrad)" />
+                <polyline fill="none" stroke="#0f766e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={polyPts} />
+                {pts.map(p => (
+                  <g key={p.Label}>
+                    <circle cx={p.x} cy={p.y} r="5" fill="#0f4c2e" stroke="#fff" strokeWidth="2" />
+                    <text x={p.x} y={p.y - 9} textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#0f4c2e">{Math.round(p.MilkLitres)}L</text>
+                    <text x={p.x} y={svgH - 10} textAnchor="middle" fontSize="11" fontWeight="700" fill="#334155">{p.Label}</text>
+                  </g>
+                ))}
+              </svg>
+            </div>
+          </div>
+        )
+      })()}
 
       <div className="customer-toolbar">
         <input type="text" placeholder="Search customer name, code, reference, or mobile..." value={search} onChange={e => setSearch(e.target.value)} />
