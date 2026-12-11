@@ -576,7 +576,8 @@ def add_old_due_debit(req: OldDueAddonRequest):
                 VALUES (:cid, :ed, :cat, 'DEBIT', :amt, NULL, :desc)
                 RETURNING ledger_id
             """), {"cid": req.CustomerID, "ed": req.EntryDate, "cat": cat, "amt": req.Amount, "desc": desc}).scalar_one()
-        return {"message": "Due amount added to customer account!", "LedgerID": lid}
+            _upsert_customer_bill(conn, req.CustomerID, req.EntryDate.year, req.EntryDate.month)
+        return {"message": "Due amount added to customer account & synced!", "LedgerID": lid}
     except HTTPException:
         raise
     except Exception as e:
@@ -599,7 +600,8 @@ def add_veenapusa_addon_bill(req: VeenaPusaAddonRequest):
                 VALUES (:cid, :ed, 'VeenaPusa', 'DEBIT', :amt, NULL, :desc)
                 RETURNING ledger_id
             """), {"cid": req.CustomerID, "ed": req.EntryDate, "amt": req.Amount, "desc": desc}).scalar_one()
-        return {"message": "Veena Pusa add-on bill added!", "LedgerID": lid}
+            _upsert_customer_bill(conn, req.CustomerID, req.EntryDate.year, req.EntryDate.month)
+        return {"message": "Veena Pusa add-on bill added & synced!", "LedgerID": lid}
     except HTTPException:
         raise
     except Exception as e:
@@ -622,7 +624,8 @@ def add_payment(payment: PaymentCreate):
             for acc, amt in [("OpeningBalance", o_amt), ("Milk", m_amt), ("VeenaPusa", v_amt)]:
                 if amt > 0:
                     conn.execute(text("INSERT INTO ledger_entries (customer_id, entry_date, category, entry_type, amount, reference_id, description) VALUES (:cid, :pd, :acc, 'CREDIT', :amt, :pid, :desc)"), {"cid": payment.CustomerID, "pd": payment.PaymentDate, "acc": acc, "amt": amt, "pid": pid, "desc": f"{acc} payment ({payment.PaymentMode})"})
-        return {"message": "Payment saved successfully", "PaymentID": pid, "CustomerID": payment.CustomerID, "TotalAmount": tot}
+            _upsert_customer_bill(conn, payment.CustomerID, payment.PaymentDate.year, payment.PaymentDate.month)
+        return {"message": "Payment saved & Monthly Bill synced!", "PaymentID": pid, "CustomerID": payment.CustomerID, "TotalAmount": tot}
     except HTTPException:
         raise
     except Exception as e:

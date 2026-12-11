@@ -85,26 +85,17 @@ export default function App() {
   useEffect(() => {
     if (!adminAuth) return
     let active = true
-    fetch(`${API_URL}/customers`)
+    fetch(`${API_URL}/customers-summary`)
       .then(r => r.json())
-      .then(async data => {
+      .then(data => {
         if (!active) return
         const activeList = (Array.isArray(data) ? data : []).filter(c => c.IsActive)
         let totalDue = 0
         let pendingCount = 0
         if (adminAuth.role === 'Admin') {
-          const balances = await Promise.all(
-            activeList.map(async c => {
-              try {
-                const res = await fetch(`${API_URL}/customers/${c.CustomerID}/ledger`)
-                if (res.ok) return parseLedgerBalances(await res.json()).total
-              } catch {}
-              return Number(c.OpeningBalance || 0)
-            })
-          )
-          const positiveBalances = balances.filter(val => val > 0)
-          totalDue = positiveBalances.reduce((sum, val) => sum + val, 0)
-          pendingCount = positiveBalances.length
+          const dueCustomers = activeList.filter(c => Number(c.TotalDue || 0) > 0.01)
+          totalDue = dueCustomers.reduce((sum, c) => sum + Number(c.TotalDue || 0), 0)
+          pendingCount = dueCustomers.length
         }
         if (!active) return
         setStats({
