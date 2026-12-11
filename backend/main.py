@@ -324,6 +324,7 @@ def save_deliveries(request: DeliverySaveRequest):
                     conn.execute(text("UPDATE delivery_details SET delivery_status=:st, milk_quantity=:mq, venna_pusa_quantity=:vq, remarks=:rm WHERE detail_id=:did"), {"st": item.DeliveryStatus, "mq": m_qty, "vq": v_qty, "rm": item.Notes, "did": old.detail_id})
                 else:
                     conn.execute(text("INSERT INTO delivery_details (session_id, customer_id, delivery_date, session_type, delivery_status, milk_quantity, milk_rate, venna_pusa_quantity, venna_pusa_rate, remarks) VALUES (:sid, :cid, :dd, :s, :st, :mq, :mr, :vq, :vr, :rm)"), {"sid": sid, "cid": item.CustomerID, "dd": request.DeliveryDate, "s": session, "st": item.DeliveryStatus, "mq": m_qty, "mr": m_rate, "vq": v_qty, "vr": v_rate, "rm": item.Notes})
+                _upsert_customer_bill(conn, item.CustomerID, request.DeliveryDate.year, request.DeliveryDate.month)
         return {"message": "Delivery records saved successfully", "delivery_date": str(request.DeliveryDate), "session": session}
     except HTTPException:
         raise
@@ -468,7 +469,9 @@ def save_customer_month_bulk(customer_id: int, req: MonthGridBulkRequest):
                     conn.execute(text("UPDATE delivery_details SET delivery_status=:st, milk_quantity=:mq WHERE detail_id=:did"), {"st": st, "mq": q, "did": old.detail_id})
                 else:
                     conn.execute(text("INSERT INTO delivery_details (session_id, customer_id, delivery_date, session_type, delivery_status, milk_quantity, milk_rate, venna_pusa_quantity, venna_pusa_rate, remarks) VALUES (:sid, :cid, :dd, :s, :st, :mq, :mr, 0, :vr, '')"), {"sid": sid, "cid": customer_id, "dd": item.DeliveryDate, "s": session, "st": st, "mq": q, "mr": mr, "vr": vr})
-        return {"message": f"Saved {len(req.Days)} days for {session}!", "count": len(req.Days)}
+            for ym in {(item.DeliveryDate.year, item.DeliveryDate.month) for item in req.Days}:
+                _upsert_customer_bill(conn, customer_id, ym[0], ym[1])
+        return {"message": f"Saved {len(req.Days)} days for {session} & synced Payments/Ledger!", "count": len(req.Days)}
     except HTTPException:
         raise
     except Exception as e:
@@ -496,7 +499,8 @@ def add_manual_delivery_entry(req: ManualDeliveryEntry):
                 conn.execute(text("UPDATE delivery_details SET delivery_status=:st, milk_quantity=:mq, venna_pusa_quantity=:vq, remarks=:rm WHERE detail_id=:did"), {"st": req.DeliveryStatus, "mq": m_qty, "vq": v_qty, "rm": req.Notes, "did": old.detail_id})
             else:
                 conn.execute(text("INSERT INTO delivery_details (session_id, customer_id, delivery_date, session_type, delivery_status, milk_quantity, milk_rate, venna_pusa_quantity, venna_pusa_rate, remarks) VALUES (:sid, :cid, :dd, :s, :st, :mq, :mr, :vq, :vr, :rm)"), {"sid": sid, "cid": req.CustomerID, "dd": req.DeliveryDate, "s": session, "st": req.DeliveryStatus, "mq": m_qty, "mr": Decimal(str(cust.milk_rate or 0)), "vq": v_qty, "vr": Decimal(str(cust.venna_pusa_rate or 0)), "rm": req.Notes})
-        return {"message": "Manual delivery entry saved!"}
+            _upsert_customer_bill(conn, req.CustomerID, req.DeliveryDate.year, req.DeliveryDate.month)
+        return {"message": "Manual delivery entry saved & synced!"}
     except HTTPException:
         raise
     except Exception as e:
@@ -507,13 +511,14 @@ def add_manual_delivery_entry(req: ManualDeliveryEntry):
 def correct_delivery_record(detail_id: int, request: DeliveryCorrectionRequest):
     try:
         with engine.begin() as conn:
-            old = conn.execute(text("SELECT detail_id FROM delivery_details WHERE detail_id = :did"), {"did": detail_id}).fetchone()
+            old = conn.execute(text("SELECT detail_id, customer_id, delivery_date FROM delivery_details WHERE detail_id = :did"), {"did": detail_id}).fetchone()
             if not old:
                 raise HTTPException(status_code=404, detail="Delivery record not found")
             m_qty = Decimal("0") if request.DeliveryStatus == "Undelivered" else Decimal(str(request.MilkQuantity))
             v_qty = Decimal("0") if (request.DeliveryStatus == "Undelivered" or not request.VeenaPusaDelivered) else Decimal(str(request.VeenaPusaQuantity))
             conn.execute(text("UPDATE delivery_details SET delivery_status=:st, milk_quantity=:mq, venna_pusa_quantity=:vq, remarks=:rm WHERE detail_id=:did"), {"st": request.DeliveryStatus, "mq": m_qty, "vq": v_qty, "rm": request.Notes, "did": detail_id})
-            return {"message": "Delivery record corrected successfully", "DeliveryDetailID": detail_id}
+            _upsert_customer_bill(conn, old.customer_id, old.delivery_date.year, old.delivery_date.month)
+            return {"message": "Delivery record corrected & synced successfully", "DeliveryDetailID": detail_id}
     except HTTPException:
         raise
     except Exception as e:
@@ -749,37 +754,42 @@ def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
         FROM monthly_bills WHERE customer_id = :cid AND bill_year = :y AND bill_month = :m
     """), {"cid": customer_id, "y": year, "m": month}).fetchone()
 
-    if ex and ex.bill_status == "Finalized":
-        _sync_bill_to_ledger(conn, ex.bill_id, customer_id, year, month, ma, va)
+    if ex:
+        bid = ex.bill_id
+        _sync_bill_to_ledger(conn, bid, customer_id, year, month, ma, va)
         bals = get_customer_ledger_balances(conn, customer_id)
         po = bals["OpeningBalance"]
         pm = bals["Milk"] - ma
         pv = bals["VeenaPusa"] - va
-    else:
-        bals = get_customer_ledger_balances(conn, customer_id)
-        po = bals["OpeningBalance"]
-        pm = bals["Milk"]
-        pv = bals["VeenaPusa"]
-
-    tot_due = max(Decimal("0"), po + ma + pm + va + pv)
-
-    if ex:
+        tot_due = max(Decimal("0"), po + ma + pm + va + pv)
         conn.execute(text("""
             UPDATE monthly_bills
             SET milk_total = :ma, venna_pusa_total = :va,
                 previous_opening_balance = :po, previous_milk_balance = :pm, previous_venna_pusa_balance = :pv,
                 total_amount_due = :td, generated_at = NOW()
             WHERE bill_id = :bid
-        """), {"ma": ma, "va": va, "po": po, "pm": pm, "pv": pv, "td": tot_due, "bid": ex.bill_id})
-        return ex.bill_id, float(tot_due), "updated"
+        """), {"ma": ma, "va": va, "po": po, "pm": pm, "pv": pv, "td": tot_due, "bid": bid})
+        return bid, float(tot_due), "updated"
     else:
         bid = conn.execute(text("""
             INSERT INTO monthly_bills (
                 customer_id, bill_year, bill_month, milk_total, venna_pusa_total,
                 previous_opening_balance, previous_milk_balance, previous_venna_pusa_balance,
                 total_amount_due, bill_status
-            ) VALUES (:cid, :y, :m, :ma, :va, :po, :pm, :pv, :td, 'Generated') RETURNING bill_id
-        """), {"cid": customer_id, "y": year, "m": month, "ma": ma, "va": va, "po": po, "pm": pm, "pv": pv, "td": tot_due}).scalar_one()
+            ) VALUES (:cid, :y, :m, :ma, :va, 0, 0, 0, 0, 'Generated') RETURNING bill_id
+        """), {"cid": customer_id, "y": year, "m": month, "ma": ma, "va": va}).scalar_one()
+        _sync_bill_to_ledger(conn, bid, customer_id, year, month, ma, va)
+        bals = get_customer_ledger_balances(conn, customer_id)
+        po = bals["OpeningBalance"]
+        pm = bals["Milk"] - ma
+        pv = bals["VeenaPusa"] - va
+        tot_due = max(Decimal("0"), po + ma + pm + va + pv)
+        conn.execute(text("""
+            UPDATE monthly_bills
+            SET previous_opening_balance = :po, previous_milk_balance = :pm, previous_venna_pusa_balance = :pv,
+                total_amount_due = :td
+            WHERE bill_id = :bid
+        """), {"po": po, "pm": pm, "pv": pv, "td": tot_due, "bid": bid})
         return bid, float(tot_due), "created"
 
 @app.post("/billing/generate/{customer_id}/{year}/{month}")
