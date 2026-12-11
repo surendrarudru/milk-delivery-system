@@ -3,6 +3,8 @@ import { CardGridSkeleton } from './components/LoadingSkeleton'
 import { customerSchema, validateWithSchema } from './validation/schemas'
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import DeliveryHistory from './DeliveryHistory'
+import { createTeluguMonthlyReportPreview } from './BillImageGenerator'
+import { openWhatsAppMessage, sanitizePhone } from './dairyShared'
 import CustomerPayments from './CustomerPayments'
 import CustomerLedger from './CustomerLedger'
 import './CustomerMaster.css'
@@ -35,6 +37,8 @@ function CustomerMaster() {
   const [billLoading, setBillLoading] = useState(false)
   const [billError, setBillError] = useState('')
   const [selectedBill, setSelectedBill] = useState(null)
+  const [billImageUrl, setBillImageUrl] = useState('')
+  const [billImageLoading, setBillImageLoading] = useState(false)
   const [billDetailLoading, setBillDetailLoading] = useState(false)
 
   // EMPTY CUSTOMER FORM
@@ -184,24 +188,48 @@ function CustomerMaster() {
     }
   }
 
-  // LOAD INDIVIDUAL BILL
+  // LOAD INDIVIDUAL BILL + GENERATE TELUGU CALENDAR BILL IMAGE
   async function loadBillDetails(billId) {
     setBillDetailLoading(true)
     setBillError('')
     setSelectedBill(null)
+    setBillImageUrl('')
 
     try {
-      const response = await fetch(
-        `${API_URL}/customers/${selectedCustomer.CustomerID}/bills`
-      )
-
-      if (!response.ok) {
-        const message = await response.text()
-        throw new Error(message || 'Bill details load failed')
+      let found = billHistory.find(b => Number(b.BillID) === Number(billId))
+      if (!found) {
+        const response = await fetch(`${API_URL}/customers/${selectedCustomer.CustomerID}/bills`)
+        if (!response.ok) throw new Error('Bill details load failed')
+        const data = await response.json()
+        const list = Array.isArray(data.Bills) ? data.Bills : []
+        found = list.find(b => Number(b.BillID) === Number(billId)) || list[0]
       }
+      if (!found) throw new Error('Bill record not found')
+      setSelectedBill(found)
 
-      const data = await response.json()
-      setSelectedBill(data)
+      setBillImageLoading(true)
+      try {
+        const preview = await createTeluguMonthlyReportPreview({
+          customerId: selectedCustomer.CustomerID,
+          customerName: selectedCustomer.CustomerName,
+          year: Number(found.BillYear),
+          month: Number(found.BillMonth),
+          milkRate: Number(selectedCustomer.MilkRate || 100),
+          milkQuantity: Number(found.MilkQuantity || 0),
+          milkAmount: Number(found.MilkTotal || 0),
+          veenaPusaQuantity: Number(found.VeenaPusaQuantity || 0),
+          veenaPusaAmount: Number(found.VeenaPusaTotal || 0),
+          previousOpeningBalance: Number(found.PreviousOpeningBalance || 0),
+          previousMilkBalance: Number(found.PreviousMilkBalance || 0),
+          previousVeenaPusaBalance: Number(found.PreviousVeenaPusaBalance || 0),
+          totalAmountDue: Number(found.TotalAmountDue || 0)
+        })
+        if (preview?.dataUrl) setBillImageUrl(preview.dataUrl)
+      } catch (imgErr) {
+        console.error('Telugu bill image preview error:', imgErr)
+      } finally {
+        setBillImageLoading(false)
+      }
     } catch (err) {
       setBillError(err.message)
     } finally {
@@ -783,6 +811,52 @@ function CustomerMaster() {
           >
             {selectedBill.BillStatus}
           </span>
+        </div>
+
+        <div style={{ margin: '14px 0', padding: '14px', background: '#f0fdf4', borderRadius: '12px', border: '1.5px solid #86efac' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+            <strong style={{ color: '#14532d', fontSize: '14px' }}>?? ?????? ??????? ??? ?????? ?????????? ??????</strong>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {billImageUrl && (
+                <a
+                  href={billImageUrl}
+                  download={`${selectedCustomer.CustomerName}_${selectedBill.BillYear}_${selectedBill.BillMonth}_Bill.png`}
+                  style={{ textDecoration: 'none', padding: '7px 12px', borderRadius: '8px', background: '#0f766e', color: '#fff', fontWeight: 700, fontSize: '12.5px' }}
+                >
+                  ?? Download Bill Image
+                </a>
+              )}
+              {selectedCustomer?.MobileNumber && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = sanitizePhone(selectedCustomer.MobileNumber)
+                    const mNames = ['?????', '????????', '??????', '???????', '??', '????', '????', '??????', '??????????', '????????', '??????', '????????']
+                    const teMonth = `${mNames[(Number(selectedBill.BillMonth) || 1) - 1]} ${selectedBill.BillYear}`
+                    const vpLine = Number(selectedBill.VeenaPusaTotal || 0) > 0 ? `
+?? ????????: ?${Number(selectedBill.VeenaPusaTotal).toFixed(2)}` : ''
+                    const prevTot = Number(selectedBill.PreviousOpeningBalance || 0) + Number(selectedBill.PreviousMilkBalance || 0) + Number(selectedBill.PreviousVeenaPusaBalance || 0)
+                    const prevLine = prevTot > 0.01 ? `
+??? ??? ?????: ?${prevTot.toFixed(2)}` : ''
+                    const txt = `?????? *${selectedCustomer.CustomerName}* ???? ??
+${teMonth} ??? ?? ??? ?????? ?? ???????:
+?? ? ??? ??? ??????: ?${Number(selectedBill.MilkTotal || 0).toFixed(2)}${vpLine}${prevLine}
+?? ????????????? ??????: ?${Number(selectedBill.TotalAmountDue || 0).toFixed(2)}
+?????? ??????? ????????????. ??????????!`
+                    openWhatsAppMessage(clean, txt)
+                  }}
+                  style={{ padding: '7px 12px', borderRadius: '8px', border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
+                >
+                  ?? Share on WhatsApp
+                </button>
+              )}
+            </div>
+          </div>
+          {billImageLoading ? (
+            <p style={{ textAlign: 'center', padding: '18px', color: '#166534', fontWeight: 700 }}>Generating Telugu Calendar Bill Card...</p>
+          ) : billImageUrl ? (
+            <img src={billImageUrl} alt="Telugu Monthly Milk Bill" style={{ width: '100%', borderRadius: '10px', border: '1px solid #bbf7d0', display: 'block' }} />
+          ) : null}
         </div>
 
         <div className="bill-summary-grid">

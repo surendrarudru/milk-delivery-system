@@ -91,24 +91,21 @@ export default function DeliveryHistory({ customer }) {
     if (d.Evening?.DeliveryStatus === 'Delivered') calLitres += Number(d.Evening.MilkQuantity || 0)
   })
 
-  const entries = Array.isArray(ledgerData?.Entries) ? ledgerData.Entries : []
+  const txs = Array.isArray(ledgerData?.Transactions) ? ledgerData.Transactions : []
   const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
-  const priorStart = `${monthPrefix}-01`
-  const priorNet = entries
-    .filter(e => String(e.EntryDate || '') < priorStart)
-    .reduce((sum, e) => sum + (String(e.EntryType || '').toUpperCase() === 'DEBIT' ? Number(e.Amount || 0) : -Number(e.Amount || 0)), 0)
 
   const rate = Number(customer?.MilkRate || 100)
   const bill = billRow?.Bill || null
   const milkQty = bill ? Number(bill.MilkQuantity ?? calLitres) : calLitres
   const milkAmt = bill ? Number(bill.MilkTotal || 0) : Math.round(calLitres * rate * 100) / 100
   const vpAmt = bill ? Number(bill.VeenaPusaTotal || 0) : 0
-  const prevDue = bill ? Number(bill.PreviousOpeningBalance || 0) : Math.max(0, Math.round(priorNet * 100) / 100)
-  const monthNetDue = bill ? Number(bill.TotalAmountDue || 0) : (milkAmt + vpAmt)
-  const monthPaid = entries.filter(e => String(e.EntryType || '').toUpperCase() === 'CREDIT' && String(e.EntryDate || '').startsWith(monthPrefix)).reduce((s, e) => s + Number(e.Amount || 0), 0)
-  const totalPaidAll = entries.filter(e => String(e.EntryType || '').toUpperCase() === 'CREDIT').reduce((s, e) => s + Number(e.Amount || 0), 0)
+  const monthPaid = txs.filter(t => Number(t.CreditAmount || 0) > 0 && String(t.TransactionDate || '').startsWith(monthPrefix)).reduce((s, t) => s + Number(t.CreditAmount || 0), 0)
+  const totalPaidAll = txs.filter(t => Number(t.CreditAmount || 0) > 0).reduce((s, t) => s + Number(t.CreditAmount || 0), 0)
   const ab = ledgerData?.AccountBalances || {}
   const overallNet = Number(ab.OpeningBalance || 0) + Number(ab.Milk || 0) + Number(ab.VeenaPusa || 0)
+  const inferredPrev = Math.max(0, Math.round((overallNet - (milkAmt + vpAmt) + monthPaid) * 100) / 100)
+  const prevDue = bill ? Math.max(Number(bill.PreviousOpeningBalance || 0) + Number(bill.PreviousMilkBalance || 0) + Number(bill.PreviousVeenaPusaBalance || 0), inferredPrev) : inferredPrev
+  const monthNetDue = Math.max(0, Math.round((milkAmt + vpAmt + prevDue - monthPaid) * 100) / 100)
 
   const cellStyles = {
     green: { background: '#dcfce7', border: '1.5px solid #4ade80', color: '#14532d', badgeBg: '#16a34a', badgeColor: '#fff' },
