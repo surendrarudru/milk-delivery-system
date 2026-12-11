@@ -858,9 +858,14 @@ function CustomerMaster() {
                       : ''
                     const prevTot = Number(selectedBill.PreviousOpeningBalance || 0) + Number(selectedBill.PreviousMilkBalance || 0) + Number(selectedBill.PreviousVeenaPusaBalance || 0)
                     const prevLine = prevTot >= 1 ? `\nపాత బకాయి: Rs.${prevTot.toFixed(2)}` : ''
+                    const billTotalNum = Number(selectedBill.TotalAmountDue || 0)
+                    const paidPart = Math.max(0, billTotalNum - badge.remDue)
+                    const paidLine = paidPart >= 1
+                      ? `\nఇప్పటివరకు చెల్లించినది: *Rs.${paidPart.toFixed(2)}*`
+                      : ''
                     const txt = isPaid
-                      ? `నమస్తే *${selectedCustomer.CustomerName}* గారు\n${teMonth} మీ పాల బిల్లు Rs.${Number(selectedBill.MilkTotal || 0).toFixed(2)} పూర్తిగా చెల్లించబడింది (PAID).\nబకాయి మొత్తం: Rs.0.00\nధన్యవాదాలు!`
-                      : `నమస్తే *${selectedCustomer.CustomerName}* గారు\n${teMonth} మీ పాల బిల్లు వివరాలు:\nఈ నెల పాల బిల్లు: Rs.${Number(selectedBill.MilkTotal || 0).toFixed(2)}${vpLine}${prevLine}\nచెల్లించవలసిన మొత్తం: Rs.${badge.remDue.toFixed(2)}\nదయచేసి సకాలంలో చెల్లించగలరు. ధన్యవాదాలు!`
+                      ? `నమస్తే *${selectedCustomer.CustomerName}* గారు\n${teMonth} మీ పాల బిల్లు *Rs.${Number(selectedBill.MilkTotal || 0).toFixed(2)}* పూర్తిగా చెల్లించబడింది (PAID).\nబకాయి మొత్తం: *Rs.0.00*\nధన్యవాదాలు!`
+                      : `నమస్తే *${selectedCustomer.CustomerName}* గారు\n*పాల బిల్లు చెల్లింపు రిమైండర్*\n\nనెల: *${teMonth}*\nఈ నెల పాల బిల్లు: *Rs.${Number(selectedBill.MilkTotal || 0).toFixed(2)}*${vpLine}${prevLine}${paidLine}\n*చెల్లించవలసిన బకాయి: Rs.${badge.remDue.toFixed(2)}*\n\nదయచేసి బిల్లును త్వరగా చెల్లించగలరు. ధన్యవాదాలు!`
                     openWhatsAppMessage(clean, txt)
                   }}
                   style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
