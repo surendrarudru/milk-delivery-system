@@ -781,7 +781,7 @@ function CustomerMaster() {
 
     const billDue = Number(selectedBill.TotalAmountDue || 0)
     const custOverallDue = Number(cardBalances[selectedCustomer?.CustomerID]?.TotalDue ?? billDue)
-    const isPaid = billDue <= 0.01 || custOverallDue <= 0.01
+    const isPaid = billDue <= 0.01 || custOverallDue < 1
 
     return (
       <div className="bill-detail-view">
@@ -847,7 +847,7 @@ function CustomerMaster() {
                       ? `\nవెన్నపూస: Rs.${Number(selectedBill.VeenaPusaTotal).toFixed(2)}`
                       : ''
                     const prevTot = Number(selectedBill.PreviousOpeningBalance || 0) + Number(selectedBill.PreviousMilkBalance || 0) + Number(selectedBill.PreviousVeenaPusaBalance || 0)
-                    const prevLine = prevTot > 0.01
+                    const prevLine = prevTot >= 1
                       ? `\nపాత బకాయి: Rs.${prevTot.toFixed(2)}`
                       : ''
                     const txt = isPaid
