@@ -135,3 +135,45 @@ div[style*="position: fixed"][style*="inset: 0"] > div {
   animation: shimmerSlide 1.4s infinite linear;
   border-radius: 12px;
 }
+/* === Dark Glass Opposite Contrast & Badge Overrides === */
+html.dark-glass button:not([style*="background: rgb(15, 76, 46)"]):not([style*="background: #0f4c2e"]):not([style*="background: rgb(15, 118, 110)"]):not([style*="background: #0f766e"]):not([style*="background: rgb(220, 38, 38)"]):not([style*="background: #dc2626"]) {
+  background: rgba(30, 48, 43, 0.88) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+
+/* Top header Admin pill & Exit button */
+html.dark-glass header span,
+html.dark-glass header button {
+  background: rgba(15, 38, 32, 0.88) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+}
+
+/* DUE & Inactive Badges -> Soft Red Glass with bright coral text */
+html.dark-glass [class*="due"],
+html.dark-glass [class*="inactive"],
+html.dark-glass [class*="badge-danger"],
+html.dark-glass [class*="status-inactive"] {
+  background: rgba(220, 38, 38, 0.28) !important;
+  color: #fca5a5 !important;
+  border: 1px solid rgba(248, 113, 113, 0.45) !important;
+}
+
+/* Active & No Due Badges -> Soft Emerald Glass with bright mint text */
+html.dark-glass [class*="active"]:not([class*="inactive"]),
+html.dark-glass [class*="paid"],
+html.dark-glass [class*="badge-success"] {
+  background: rgba(22, 163, 74, 0.28) !important;
+  color: #86efac !important;
+  border: 1px solid rgba(74, 222, 128, 0.45) !important;
+}
+
+/* Morning / Evening shift chips */
+html.dark-glass [class*="morning"],
+html.dark-glass [class*="evening"],
+html.dark-glass [class*="session"] {
+  background: rgba(217, 119, 6, 0.28) !important;
+  color: #fde68a !important;
+  border: 1px solid rgba(251, 191, 36, 0.42) !important;
+}
