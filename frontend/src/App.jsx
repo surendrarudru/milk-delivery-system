@@ -1,3 +1,4 @@
+import './liquid-glass.css'
 import { safeStorage } from './utils/dairyShared'
 import ErrorBoundary from './components/ErrorBoundary'
 import { useLocation, useNavigate } from 'react-router-dom'
