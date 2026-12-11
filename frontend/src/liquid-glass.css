@@ -1,14 +1,14 @@
-/* === Milk Manager: Liquid Glass + Dark Mode + Skeleton Loaders === */
+/* === Milk Manager: High-Contrast Liquid Glass + Dark Mode + Skeleton === */
 :root {
   --bg-canvas:
-    radial-gradient(circle at 12% 14%, rgba(16, 185, 129, 0.20), transparent 38%),
-    radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.16), transparent 40%),
-    radial-gradient(circle at 52% 88%, rgba(34, 197, 94, 0.14), transparent 45%),
-    linear-gradient(135deg, #ecf7f1 0%, #e6f2f8 50%, #eef8f3 100%);
-  --glass-bg: rgba(255, 255, 255, 0.68);
-  --glass-bg-strong: rgba(255, 255, 255, 0.86);
-  --glass-border: rgba(255, 255, 255, 0.82);
-  --glass-shadow: 0 10px 32px rgba(15, 76, 46, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.90);
+    radial-gradient(circle at 12% 14%, rgba(16, 185, 129, 0.22), transparent 38%),
+    radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.18), transparent 40%),
+    radial-gradient(circle at 52% 88%, rgba(34, 197, 94, 0.16), transparent 45%),
+    linear-gradient(135deg, #e6f4ed 0%, #e0eff8 50%, #eaf6f0 100%);
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-strong: rgba(255, 255, 255, 0.90);
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 10px 30px rgba(15, 76, 46, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   --text-main: #0f172a;
   --text-muted: #475569;
   --skel-base: rgba(203, 213, 225, 0.55);
@@ -17,40 +17,49 @@
 
 html.dark-glass {
   --bg-canvas:
-    radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.18), transparent 40%),
-    radial-gradient(circle at 85% 20%, rgba(56, 189, 248, 0.14), transparent 42%),
-    radial-gradient(circle at 50% 90%, rgba(5, 150, 105, 0.16), transparent 48%),
-    linear-gradient(135deg, #071310 0%, #0b1922 52%, #081713 100%);
-  --glass-bg: rgba(15, 28, 25, 0.68);
-  --glass-bg-strong: rgba(17, 34, 30, 0.88);
-  --glass-border: rgba(255, 255, 255, 0.14);
-  --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --text-main: #f1f5f9;
-  --text-muted: #94a3b8;
+    radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.22), transparent 40%),
+    radial-gradient(circle at 85% 20%, rgba(56, 189, 248, 0.16), transparent 42%),
+    radial-gradient(circle at 50% 90%, rgba(5, 150, 105, 0.18), transparent 48%),
+    linear-gradient(135deg, #06120f 0%, #091822 52%, #071612 100%);
+  --glass-bg: rgba(15, 31, 27, 0.78);
+  --glass-bg-strong: rgba(13, 27, 24, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --text-main: #f8fafc;
+  --text-muted: #cbd5e1;
   --skel-base: rgba(51, 65, 85, 0.55);
   --skel-shine: rgba(148, 163, 184, 0.25);
 }
 
-body {
+body, #root, main {
   background: var(--bg-canvas) !important;
   background-attachment: fixed !important;
   color: var(--text-main) !important;
-  transition: background 0.3s ease, color 0.25s ease;
 }
 
 aside, nav[class*="sidebar"], div[class*="sidebar"] {
-  background: linear-gradient(180deg, rgba(11, 58, 35, 0.90) 0%, rgba(7, 40, 24, 0.95) 100%) !important;
+  background: linear-gradient(180deg, rgba(11, 58, 35, 0.92) 0%, rgba(7, 40, 24, 0.96) 100%) !important;
   backdrop-filter: blur(22px) saturate(185%) !important;
   -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
   border-right: 1px solid rgba(255, 255, 255, 0.18) !important;
-  box-shadow: 6px 0 28px rgba(0, 0, 0, 0.24) !important;
 }
 
+/* Force ALL white cards & panels in both Light and Dark Glass */
 header,
+.glass-card,
+.customer-card,
+.stat-card,
+.summary-card,
+.bill-card,
+.report-card,
+.delivery-card,
+.payment-card,
+.card,
 main div[style*="background: rgb(255, 255, 255)"],
 main div[style*="background: #fff"],
 main div[style*="background:#fff"],
-.glass-card {
+main div[style*="background-color: rgb(255, 255, 255)"],
+main div[style*="background-color: #fff"] {
   background: var(--glass-bg) !important;
   backdrop-filter: blur(18px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
@@ -59,49 +68,67 @@ main div[style*="background:#fff"],
   color: var(--text-main) !important;
 }
 
+/* Dark Glass Typography & Inner Elements */
 html.dark-glass h1, html.dark-glass h2, html.dark-glass h3, html.dark-glass h4,
-html.dark-glass strong, html.dark-glass td, html.dark-glass th {
+html.dark-glass p, html.dark-glass span, html.dark-glass strong, html.dark-glass label,
+html.dark-glass td, html.dark-glass th, html.dark-glass div {
+  color: var(--text-main);
+}
+
+html.dark-glass [class*="card"],
+html.dark-glass [class*="panel"],
+html.dark-glass [class*="box"],
+html.dark-glass [class*="item"],
+html.dark-glass section,
+html.dark-glass article {
+  background-color: var(--glass-bg) !important;
+  border-color: var(--glass-border) !important;
   color: var(--text-main) !important;
 }
 
-html.dark-glass input, html.dark-glass select, html.dark-glass textarea {
-  background: rgba(15, 23, 42, 0.72) !important;
-  color: #f8fafc !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+/* Keep status pills & badges vibrant and readable */
+html.dark-glass span[style*="background: rgb(254, 226, 226)"],
+html.dark-glass span[style*="background: #fee2e2"] {
+  background: rgba(220, 38, 38, 0.26) !important;
+  color: #fca5a5 !important;
+  border: 1px solid rgba(248, 113, 113, 0.4) !important;
+}
+html.dark-glass span[style*="background: rgb(220, 252, 231)"],
+html.dark-glass span[style*="background: #dcfce7"] {
+  background: rgba(22, 163, 74, 0.26) !important;
+  color: #86efac !important;
+  border: 1px solid rgba(74, 222, 128, 0.4) !important;
+}
+html.dark-glass span[style*="background: rgb(254, 243, 199)"],
+html.dark-glass span[style*="background: #fef3c7"] {
+  background: rgba(217, 119, 6, 0.26) !important;
+  color: #fcd34d !important;
+  border: 1px solid rgba(251, 191, 36, 0.4) !important;
 }
 
-html.dark-glass table thead tr {
-  background: rgba(30, 41, 59, 0.75) !important;
+/* Inputs & Search Bar */
+input, select, textarea {
+  background: var(--glass-bg-strong) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--glass-border) !important;
 }
 
+/* Modals */
 div[style*="position: fixed"][style*="inset: 0"] > div {
   background: var(--glass-bg-strong) !important;
   backdrop-filter: blur(26px) saturate(200%) !important;
   -webkit-backdrop-filter: blur(26px) saturate(200%) !important;
   border: 1.5px solid var(--glass-border) !important;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35) !important;
 }
 
-/* Bento Grid Helpers */
-.bento-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 16px;
-}
+/* Bento Grid & Skeleton Shimmer */
+.bento-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
 .bento-span-6 { grid-column: span 6; }
 .bento-span-4 { grid-column: span 4; }
 .bento-span-3 { grid-column: span 3; }
-.bento-span-8 { grid-column: span 8; }
-.bento-span-12 { grid-column: span 12; }
-@media (max-width: 960px) {
-  .bento-span-6, .bento-span-4, .bento-span-3, .bento-span-8 { grid-column: span 12; }
-}
+@media (max-width: 960px) { .bento-span-6, .bento-span-4, .bento-span-3 { grid-column: span 12; } }
 
-/* Skeleton Shimmer Loader */
-@keyframes shimmerSlide {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
+@keyframes shimmerSlide { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 .skeleton-box {
   background: linear-gradient(90deg, var(--skel-base) 25%, var(--skel-shine) 50%, var(--skel-base) 75%);
   background-size: 200% 100%;
