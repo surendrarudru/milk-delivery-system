@@ -1,4 +1,3 @@
-import GlassThemeToggle from './GlassThemeToggle'
 import './liquid-glass.css'
 import { safeStorage } from './utils/dairyShared'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -306,7 +305,6 @@ export default function App() {
           </button>
         ))}
       </nav>
-    <GlassThemeToggle />
 </div>
   )
 }
