@@ -177,3 +177,42 @@ html.dark-glass [class*="session"] {
   color: #fde68a !important;
   border: 1px solid rgba(251, 191, 36, 0.42) !important;
 }
+/* === Fix 1: Prevent Top Header Overlap on Scroll === */
+header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 40 !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(22px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+}
+html.dark-glass header {
+  background: rgba(9, 24, 20, 0.94) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+/* === Fix 2: Daily Delivery Customer Names & Amounts in Dark Glass === */
+html.dark-glass [class*="delivery"] h3,
+html.dark-glass [class*="delivery"] h4,
+html.dark-glass [class*="delivery"] strong,
+html.dark-glass [class*="delivery"] [class*="name"],
+html.dark-glass [class*="delivery"] [class*="amount"],
+html.dark-glass [class*="delivery"] [class*="price"] {
+  color: #f8fafc !important;
+}
+
+/* === Fix 3: Monthly Bills "Not Generated" Pill & Call Buttons === */
+html.dark-glass table button,
+html.dark-glass [class*="bill"] button,
+html.dark-glass [class*="route"] button {
+  background: rgba(30, 48, 43, 0.90) !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+html.dark-glass button[style*="background: rgb(15, 118, 110)"],
+html.dark-glass button[style*="background: #0f766e"],
+html.dark-glass button[style*="background: rgb(21, 128, 61)"],
+html.dark-glass button[style*="background: #15803d"] {
+  background: linear-gradient(135deg, #0f766e 0%, #15803d 100%) !important;
+  color: #ffffff !important;
+}
