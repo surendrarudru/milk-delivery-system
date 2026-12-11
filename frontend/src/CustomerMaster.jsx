@@ -767,53 +767,63 @@ function CustomerMaster() {
     )
   }
 
+  // HELPER: COMPUTE REAL-TIME BILL PAYMENT STATUS (Rs. 1 THRESHOLD)
+  function getBillPaymentBadge(bill, index = 0) {
+    const billAmt = Number(bill?.TotalAmountDue || 0)
+    const custSummary = cardBalances[selectedCustomer?.CustomerID]
+    const custOverallDue = custSummary ? Number(custSummary.TotalDue || 0) : billAmt
+
+    if (custOverallDue < 1) {
+      return {
+        label: 'PAID',
+        remDue: 0,
+        style: { background: '#dcfce7', color: '#15803d', border: '1px solid #86efac', fontWeight: 800 }
+      }
+    }
+
+    if (index === 0) {
+      if (billAmt >= 1 && custOverallDue <= billAmt - 1) {
+        return {
+          label: `PARTIAL PAID (${formatCurrency(custOverallDue)} DUE)`,
+          remDue: custOverallDue,
+          style: { background: '#fef3c7', color: '#b45309', border: '1px solid #fcd34d', fontWeight: 800 }
+        }
+      }
+      return {
+        label: 'UNPAID / DUE',
+        remDue: custOverallDue,
+        style: { background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', fontWeight: 800 }
+      }
+    }
+
+    return {
+      label: bill?.BillStatus === 'Finalized' ? 'CARRIED FORWARD' : 'GENERATED',
+      remDue: billAmt,
+      style: { background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', fontWeight: 700 }
+    }
+  }
   // BILL DETAILS VIEW
   function renderBillDetails() {
-    if (billDetailLoading) {
-      return <p>Loading bill details...</p>
-    }
-
-    if (billError) {
-      return <div className="customer-error">{billError}</div>
-    }
-
+    if (billDetailLoading) return <p>Loading bill details...</p>
+    if (billError) return <div className="customer-error">{billError}</div>
     if (!selectedBill) return null
 
-    const billDue = Number(selectedBill.TotalAmountDue || 0)
-    const custOverallDue = Number(cardBalances[selectedCustomer?.CustomerID]?.TotalDue ?? billDue)
-    const isPaid = billDue <= 0.01 || custOverallDue < 1
+    const billIdx = Math.max(0, billHistory.findIndex(b => Number(b.BillID) === Number(selectedBill.BillID)))
+    const badge = getBillPaymentBadge(selectedBill, billIdx)
+    const isPaid = badge.label === 'PAID'
 
     return (
       <div className="bill-detail-view">
-        <button
-          type="button"
-          className="cancel-btn"
-          onClick={() => setSelectedBill(null)}
-        >
+        <button type="button" className="cancel-btn" onClick={() => setSelectedBill(null)}>
           &larr; Back to Bill History
         </button>
 
         <div className="bill-detail-header">
           <div>
-            <h3>
-              {formatBillMonth(
-                selectedBill.BillYear,
-                selectedBill.BillMonth
-              )}
-            </h3>
+            <h3>{formatBillMonth(selectedBill.BillYear, selectedBill.BillMonth)}</h3>
             <p>Bill ID: {selectedBill.BillID}</p>
           </div>
-
-          <span
-            className={`bill-status ${isPaid ? 'finalized' : 'generated'}`}
-            style={
-              isPaid
-                ? { background: '#dcfce7', color: '#15803d', border: '1px solid #86efac', fontWeight: 800 }
-                : { background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', fontWeight: 800 }
-            }
-          >
-            {isPaid ? 'PAID' : 'UNPAID / DUE'}
-          </span>
+          <span className="bill-status" style={badge.style}>{badge.label}</span>
         </div>
 
         <div style={{ margin: '12px 0 0 0', padding: '14px', background: '#f0fdf4', borderRadius: '12px', border: '1.5px solid #86efac' }}>
@@ -843,16 +853,14 @@ function CustomerMaster() {
                       'అక్టోబర్', 'నవంబర్', 'డిసెంబర్'
                     ]
                     const teMonth = `${mNames[(Number(selectedBill.BillMonth) || 1) - 1]} ${selectedBill.BillYear}`
-                    const vpLine = Number(selectedBill.VeenaPusaTotal || 0) > 0
+                    const vpLine = Number(selectedBill.VeenaPusaTotal || 0) >= 1
                       ? `\nవెన్నపూస: Rs.${Number(selectedBill.VeenaPusaTotal).toFixed(2)}`
                       : ''
                     const prevTot = Number(selectedBill.PreviousOpeningBalance || 0) + Number(selectedBill.PreviousMilkBalance || 0) + Number(selectedBill.PreviousVeenaPusaBalance || 0)
-                    const prevLine = prevTot >= 1
-                      ? `\nపాత బకాయి: Rs.${prevTot.toFixed(2)}`
-                      : ''
+                    const prevLine = prevTot >= 1 ? `\nపాత బకాయి: Rs.${prevTot.toFixed(2)}` : ''
                     const txt = isPaid
                       ? `నమస్తే *${selectedCustomer.CustomerName}* గారు\n${teMonth} మీ పాల బిల్లు Rs.${Number(selectedBill.MilkTotal || 0).toFixed(2)} పూర్తిగా చెల్లించబడింది (PAID).\nబకాయి మొత్తం: Rs.0.00\nధన్యవాదాలు!`
-                      : `నమస్తే *${selectedCustomer.CustomerName}* గారు\n${teMonth} మీ పాల బిల్లు వివరాలు:\nఈ నెల పాల బిల్లు: Rs.${Number(selectedBill.MilkTotal || 0).toFixed(2)}${vpLine}${prevLine}\nచెల్లించవలసిన మొత్తం: Rs.${billDue.toFixed(2)}\nదయచేసి సకాలంలో చెల్లించగలరు. ధన్యవాదాలు!`
+                      : `నమస్తే *${selectedCustomer.CustomerName}* గారు\n${teMonth} మీ పాల బిల్లు వివరాలు:\nఈ నెల పాల బిల్లు: Rs.${Number(selectedBill.MilkTotal || 0).toFixed(2)}${vpLine}${prevLine}\nచెల్లించవలసిన మొత్తం: Rs.${badge.remDue.toFixed(2)}\nదయచేసి సకాలంలో చెల్లించగలరు. ధన్యవాదాలు!`
                     openWhatsAppMessage(clean, txt)
                   }}
                   style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
@@ -868,36 +876,22 @@ function CustomerMaster() {
               Generating Telugu Calendar Bill Card...
             </p>
           ) : billImageUrl ? (
-            <img
-              src={billImageUrl}
-              alt="Telugu Monthly Milk Bill"
-              style={{ width: '100%', borderRadius: '10px', border: '1px solid #bbf7d0', display: 'block' }}
-            />
+            <img src={billImageUrl} alt="Telugu Monthly Milk Bill" style={{ width: '100%', borderRadius: '10px', border: '1px solid #bbf7d0', display: 'block' }} />
           ) : null}
         </div>
       </div>
     )
   }
-
   // MONTHLY BILL HISTORY
   function renderMonthlyBills() {
     return (
       <div className="monthly-bills-section">
-
         <div className="section-heading">
           <div>
             <h3>Monthly Bill History</h3>
-            <p>
-              {selectedCustomer.CustomerName} —{' '}
-              {selectedCustomer.CustomerCode}
-            </p>
+            <p>{selectedCustomer.CustomerName} &mdash; {selectedCustomer.CustomerCode}</p>
           </div>
-
-          <button
-            type="button"
-            className="cancel-btn"
-            onClick={() => loadBillHistory(selectedCustomer.CustomerID)}
-          >
+          <button type="button" className="cancel-btn" onClick={() => loadBillHistory(selectedCustomer.CustomerID)}>
             Refresh
           </button>
         </div>
@@ -915,64 +909,43 @@ function CustomerMaster() {
           </div>
         ) : (
           <>
-            <p className="bill-count">
-              Total Bills: {billHistory.length}
-            </p>
-
+            <p className="bill-count">Total Bills: {billHistory.length}</p>
             <div className="bill-history-list">
-              {billHistory.map(bill => (
-                <div
-                  className="bill-history-card"
-                  key={bill.BillID}
-                >
-                  <div className="bill-history-main">
-                    <div>
-                      <h4>
-                        {formatBillMonth(
-                          bill.BillYear,
-                          bill.BillMonth
-                        )}
-                      </h4>
-                      <span>Bill ID: {bill.BillID}</span>
+              {billHistory.map((bill, idx) => {
+                const badge = getBillPaymentBadge(bill, idx)
+                return (
+                  <div className="bill-history-card" key={bill.BillID}>
+                    <div className="bill-history-main">
+                      <div>
+                        <h4>{formatBillMonth(bill.BillYear, bill.BillMonth)}</h4>
+                        <span>Bill ID: {bill.BillID}</span>
+                      </div>
+                      <span className="bill-status" style={badge.style}>{badge.label}</span>
                     </div>
 
-                    <span
-                      className={`bill-status ${
-                        bill.BillStatus === 'Finalized'
-                          ? 'finalized'
-                          : 'generated'
-                      }`}
-                    >
-                      {bill.BillStatus}
-                    </span>
+                    <div className="bill-history-amounts">
+                      <div>
+                        <span>Milk</span>
+                        <strong>{formatCurrency(bill.MilkTotal)}</strong>
+                      </div>
+                      <div>
+                        <span>Bill Total</span>
+                        <strong>{formatCurrency(bill.TotalAmountDue)}</strong>
+                      </div>
+                      <div>
+                        <span>Balance Due</span>
+                        <strong style={{ color: badge.remDue < 1 ? '#15803d' : '#b91c1c' }}>
+                          {formatCurrency(badge.remDue)}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <button type="button" className="view-bill-btn" onClick={() => loadBillDetails(bill.BillID)}>
+                      View Bill Details
+                    </button>
                   </div>
-
-                  <div className="bill-history-amounts">
-                    <div>
-                      <span>Milk</span>
-                      <strong>{formatCurrency(bill.MilkTotal)}</strong>
-                    </div>
-
-                    <div>
-                      <span>Veena Pusa</span>
-                      <strong>{formatCurrency(bill.VeenaPusaTotal)}</strong>
-                    </div>
-
-                    <div>
-                      <span>Total Due</span>
-                      <strong>{formatCurrency(bill.TotalAmountDue)}</strong>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="view-bill-btn"
-                    onClick={() => loadBillDetails(bill.BillID)}
-                  >
-                    View Bill Details
-                  </button>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </>
         )}
