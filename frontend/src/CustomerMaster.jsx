@@ -779,15 +779,18 @@ function CustomerMaster() {
 
     if (!selectedBill) return null
 
+    const billDue = Number(selectedBill.TotalAmountDue || 0)
+    const custOverallDue = Number(cardBalances[selectedCustomer?.CustomerID]?.TotalDue ?? billDue)
+    const isPaid = billDue <= 0.01 || custOverallDue <= 0.01
+
     return (
       <div className="bill-detail-view">
-
         <button
           type="button"
           className="cancel-btn"
           onClick={() => setSelectedBill(null)}
         >
-          ← Back to Bill History
+          &larr; Back to Bill History
         </button>
 
         <div className="bill-detail-header">
@@ -802,25 +805,28 @@ function CustomerMaster() {
           </div>
 
           <span
-            className={`bill-status ${
-              selectedBill.BillStatus === 'Finalized'
-                ? 'finalized'
-                : 'generated'
-            }`}
+            className={`bill-status ${isPaid ? 'finalized' : 'generated'}`}
+            style={
+              isPaid
+                ? { background: '#dcfce7', color: '#15803d', border: '1px solid #86efac', fontWeight: 800 }
+                : { background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', fontWeight: 800 }
+            }
           >
-            {selectedBill.BillStatus}
+            {isPaid ? 'PAID' : 'UNPAID / DUE'}
           </span>
         </div>
 
-        <div style={{ margin: '14px 0', padding: '14px', background: '#f0fdf4', borderRadius: '12px', border: '1.5px solid #86efac' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
-            <strong style={{ color: '#14532d', fontSize: '14px' }}>?????? ??????? ??? ?????? ?????????? ?????? ?????? ??????? ??? ?????? ?????????? ??????</strong>
+        <div style={{ margin: '12px 0 0 0', padding: '14px', background: '#f0fdf4', borderRadius: '12px', border: '1.5px solid #86efac' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+            <strong style={{ color: '#14532d', fontSize: '14px' }}>
+              తెలుగు నెలవారీ పాల బిల్లు రిసీప్ట్
+            </strong>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {billImageUrl && (
                 <a
                   href={billImageUrl}
                   download={`${selectedCustomer.CustomerName}_${selectedBill.BillYear}_${selectedBill.BillMonth}_Bill.png`}
-                  style={{ textDecoration: 'none', padding: '7px 12px', borderRadius: '8px', background: '#0f766e', color: '#fff', fontWeight: 700, fontSize: '12.5px' }}
+                  style={{ textDecoration: 'none', padding: '7px 14px', borderRadius: '8px', background: '#0f766e', color: '#fff', fontWeight: 700, fontSize: '12.5px' }}
                 >
                   Download Bill Image
                 </a>
@@ -830,102 +836,45 @@ function CustomerMaster() {
                   type="button"
                   onClick={() => {
                     const clean = sanitizePhone(selectedCustomer.MobileNumber)
-                    const mNames = ['?????? ??????? ??? ?????? ?????????? ??????', '?????? ??????? ??? ?????? ?????????? ??????', '?????? ??????? ??? ?????? ?????????? ??????', '?????? ??????? ??? ?????? ?????????? ??????', '??', '????', '????', '?????? ??????? ??? ?????? ?????????? ??????', '?????? ??????? ??? ?????? ?????????? ??????', '?????? ??????? ??? ?????? ?????????? ??????', '?????? ??????? ??? ?????? ?????????? ??????', '?????? ??????? ??? ?????? ?????????? ??????']
+                    const mNames = [
+                      'జనవరి', 'ఫిబ్రవరి', 'మార్చి',
+                      'ఏప్రిల్', 'మే', 'జూన్',
+                      'జూలై', 'ఆగస్టు', 'సెప్టెంబర్',
+                      'అక్టోబర్', 'నవంబర్', 'డిసెంబర్'
+                    ]
                     const teMonth = `${mNames[(Number(selectedBill.BillMonth) || 1) - 1]} ${selectedBill.BillYear}`
-                    const vpLine = Number(selectedBill.VeenaPusaTotal || 0) > 0 ? `
-?????? ??????? ??? ?????? ?????????? ??????: ?${Number(selectedBill.VeenaPusaTotal).toFixed(2)}` : ''
+                    const vpLine = Number(selectedBill.VeenaPusaTotal || 0) > 0
+                      ? `\nవెన్నపూస: Rs.${Number(selectedBill.VeenaPusaTotal).toFixed(2)}`
+                      : ''
                     const prevTot = Number(selectedBill.PreviousOpeningBalance || 0) + Number(selectedBill.PreviousMilkBalance || 0) + Number(selectedBill.PreviousVeenaPusaBalance || 0)
-                    const prevLine = prevTot > 0.01 ? `
-?????? ??????? ??? ?????? ?????????? ??????: ?${prevTot.toFixed(2)}` : ''
-                    const txt = `?????? ??????? ??? ?????? ?????????? ?????? *${selectedCustomer.CustomerName}* ?????? ??????? ??? ?????? ?????????? ??????
-${teMonth} ?????? ??????? ??? ?????? ?????????? ?????? ?????? ??????? ??? ?????? ?????????? ??????:
-?????? ??????? ??? ?????? ?????????? ??????: ?${Number(selectedBill.MilkTotal || 0).toFixed(2)}${vpLine}${prevLine}
-?????? ??????? ??? ?????? ?????????? ??????: ?${Number(selectedBill.TotalAmountDue || 0).toFixed(2)}
-?????? ??????? ??? ?????? ?????????? ??????. ?????? ??????? ??? ?????? ?????????? ??????!`
+                    const prevLine = prevTot > 0.01
+                      ? `\nపాత బకాయి: Rs.${prevTot.toFixed(2)}`
+                      : ''
+                    const txt = isPaid
+                      ? `నమస్తే *${selectedCustomer.CustomerName}* గారు\n${teMonth} మీ పాల బిల్లు Rs.${Number(selectedBill.MilkTotal || 0).toFixed(2)} పూర్తిగా చెల్లించబడింది (PAID).\nబకాయి మొత్తం: Rs.0.00\nధన్యవాదాలు!`
+                      : `నమస్తే *${selectedCustomer.CustomerName}* గారు\n${teMonth} మీ పాల బిల్లు వివరాలు:\nఈ నెల పాల బిల్లు: Rs.${Number(selectedBill.MilkTotal || 0).toFixed(2)}${vpLine}${prevLine}\nచెల్లించవలసిన మొత్తం: Rs.${billDue.toFixed(2)}\nదయచేసి సకాలంలో చెల్లించగలరు. ధన్యవాదాలు!`
                     openWhatsAppMessage(clean, txt)
                   }}
-                  style={{ padding: '7px 12px', borderRadius: '8px', border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
+                  style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
                 >
                   Share on WhatsApp
                 </button>
               )}
             </div>
           </div>
+
           {billImageLoading ? (
-            <p style={{ textAlign: 'center', padding: '18px', color: '#166534', fontWeight: 700 }}>Generating Telugu Calendar Bill Card...</p>
+            <p style={{ textAlign: 'center', padding: '18px', color: '#166534', fontWeight: 700 }}>
+              Generating Telugu Calendar Bill Card...
+            </p>
           ) : billImageUrl ? (
-            <img src={billImageUrl} alt="Telugu Monthly Milk Bill" style={{ width: '100%', borderRadius: '10px', border: '1px solid #bbf7d0', display: 'block' }} />
+            <img
+              src={billImageUrl}
+              alt="Telugu Monthly Milk Bill"
+              style={{ width: '100%', borderRadius: '10px', border: '1px solid #bbf7d0', display: 'block' }}
+            />
           ) : null}
         </div>
-
-        <div className="bill-summary-grid">
-          <div className="bill-summary-item">
-            <span>Milk Total</span>
-            <strong>{formatCurrency(selectedBill.MilkTotal)}</strong>
-          </div>
-
-          <div className="bill-summary-item">
-            <span>Veena Pusa Total</span>
-            <strong>{formatCurrency(selectedBill.VeenaPusaTotal)}</strong>
-          </div>
-
-          <div className="bill-summary-item">
-            <span>Total Amount Due</span>
-            <strong>{formatCurrency(selectedBill.TotalAmountDue)}</strong>
-          </div>
-        </div>
-
-        <h4>Previous Balances</h4>
-
-        <div className="bill-summary-grid">
-          <div className="bill-summary-item">
-            <span>Opening Balance</span>
-            <strong>
-              {formatCurrency(selectedBill.PreviousOpeningBalance)}
-            </strong>
-          </div>
-
-          <div className="bill-summary-item">
-            <span>Previous Milk Balance</span>
-            <strong>
-              {formatCurrency(selectedBill.PreviousMilkBalance)}
-            </strong>
-          </div>
-
-          <div className="bill-summary-item">
-            <span>Previous Veena Pusa Balance</span>
-            <strong>
-              {formatCurrency(selectedBill.PreviousVeenaPusaBalance)}
-            </strong>
-          </div>
-        </div>
-
-        <h4>Bill Items</h4>
-
-        <div className="bill-table-wrapper">
-          <table className="bill-table">
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th>Quantity</th>
-                <th>Rate</th>
-                <th>Amount</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {(selectedBill.Items || []).map(item => (
-                <tr key={item.BillDetailID}>
-                  <td>{item.ItemType}</td>
-                  <td>{item.TotalQuantity}</td>
-                  <td>{formatCurrency(item.Rate)}</td>
-                  <td>{formatCurrency(item.Amount)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
       </div>
     )
   }
