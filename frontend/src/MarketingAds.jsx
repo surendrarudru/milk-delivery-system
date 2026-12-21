@@ -53,7 +53,7 @@ const getDiffDays = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a
 export default function MarketingAds() {
   const [customers, setCustomers] = useState([])
   const [loading, setLoading] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState('/veenapusa_poster.png')
   const [selectedDate, setSelectedDate] = useState(getTodayStr())
   const [selectedFestivalDate, setSelectedFestivalDate] = useState('AUTO')
   const [templateMode, setTemplateMode] = useState('AUTO')
@@ -263,7 +263,7 @@ export default function MarketingAds() {
     ['AUTO', '✨ Auto Smart'],
     ['WISH_ONLY', '🎉 Festival Wish Only'],
     ['PRE_FESTIVAL_AD', '📣 Advance Festival Ad'],
-    ['FRESH_BATCH', '🧈 New Fresh Batch'],
+    ['FRESH_BATCH', '🧈 New Fresh Batch (500g | 1 Kg | Custom Pack)'],
     ['OFFER_20', '🏷️ 20% Off Offer']
   ]
 
