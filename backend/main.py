@@ -1460,10 +1460,10 @@ def get_partner_dashboard(today_str: Optional[str] = None):
         summary_list = get_customers_summary()
         with engine.begin() as conn:
             del_rows = conn.execute(text("""
-                SELECT session, COALESCE(SUM(milk_quantity), 0) AS total_l, COUNT(DISTINCT customer_id) AS cnt
+                SELECT session_id, COALESCE(SUM(milk_quantity), 0) AS total_l, COUNT(DISTINCT customer_id) AS cnt
                 FROM delivery_details
                 WHERE delivery_date = :td AND delivery_status = 'Delivered'
-                GROUP BY session
+                GROUP BY session_id
             """), {"td": today_ist}).fetchall()
             pay_rows = conn.execute(text("""
                 SELECT cp.payment_id, cp.customer_id, c.customer_name, c.reference_name, cp.total_paid, cp.payment_mode, cp.notes
@@ -1475,9 +1475,9 @@ def get_partner_dashboard(today_str: Optional[str] = None):
 
         morn_l, morn_c, eve_l, eve_c = 0.0, 0, 0.0, 0
         for dr in del_rows:
-            if str(dr.session).lower() == "morning":
+            if int(dr.session_id or 0) == 1:
                 morn_l, morn_c = float(dr.total_l), int(dr.cnt)
-            elif str(dr.session).lower() == "evening":
+            elif int(dr.session_id or 0) == 2:
                 eve_l, eve_c = float(dr.total_l), int(dr.cnt)
 
         today_payments = []
@@ -1501,32 +1501,26 @@ def get_partner_dashboard(today_str: Optional[str] = None):
             due = float(c.get("TotalDue") or 0)
             if due >= 1.0:
                 total_due_all += due
-                ab = c.get("AccountBalances") or {}
                 due_customers.append({
-                    "CustomerID": c["CustomerID"],
-                    "CustomerCode": c["CustomerCode"],
-                    "CustomerName": c["CustomerName"],
-                    "ReferenceName": c.get("ReferenceName") or "",
-                    "DisplayName": c.get("ReferenceName") or c["CustomerName"],
-                    "OpeningDue": float(ab.get("OpeningBalance") or 0),
-                    "MilkDue": float(ab.get("Milk") or 0),
-                    "VeenaPusaDue": float(ab.get("VeenaPusa") or 0),
-                    "TotalDue": due
+                    "CustomerID": c.get("CustomerID"),
+                    "CustomerName": c.get("CustomerName"),
+                    "ReferenceName": c.get("ReferenceName"),
+                    "DisplayName": c.get("DisplayName") or c.get("ReferenceName") or c.get("CustomerName"),
+                    "NetDue": round(due, 2),
+                    "PrevDue": round(due, 2),
+                    "CurrMonthBill": round(float(c.get("CurrentMonthRunningBill") or 0), 2),
+                    "PaidThisMonth": round(float(c.get("PaidThisMonth") or 0), 2),
                 })
-        due_customers.sort(key=lambda x: x["TotalDue"], reverse=True)
 
+        due_customers.sort(key=lambda x: x["NetDue"], reverse=True)
         return {
-            "Date": str(today_ist),
-            "MorningLitres": morn_l,
-            "MorningCount": morn_c,
-            "EveningLitres": eve_l,
-            "EveningCount": eve_c,
-            "TodayPaymentsTotal": today_paid_total,
-            "TodayPaymentsCount": len(today_payments),
-            "TodayPayments": today_payments,
-            "TotalPendingDue": total_due_all,
-            "DueCustomersCount": len(due_customers),
-            "DueCustomers": due_customers
+            "date": today_ist.isoformat(),
+            "morning": {"liters": round(morn_l, 2), "customers": morn_c},
+            "evening": {"liters": round(eve_l, 2), "customers": eve_c},
+            "today_payments": today_payments,
+            "today_paid_total": round(today_paid_total, 2),
+            "due_customers": due_customers,
+            "total_due_all": round(total_due_all, 2),
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
