@@ -84,22 +84,38 @@ export default function PartnerPortal() {
   }
 
   function speakAsBujjayi(fullText) {
-    stopVoice()
-    window._mmAudioStop = false
-    const chunks = fullText.split(/(?<=[.?!।])\s+/).flatMap(s => (s.length > 165 ? s.match(/.{1,165}(\s|$)/g) || [s] : [s])).map(s => s.trim()).filter(Boolean)
-    if (!chunks.length) return
-    let idx = 0; setIsSpeaking(true)
-    const playNext = () => {
-      if (window._mmAudioStop || idx >= chunks.length) { setIsSpeaking(false); return }
-      const audio = new Audio(`${API_URL}/tts/telugu?q=${encodeURIComponent(chunks[idx])}`)
-      audio.playbackRate = 1.16
-      window._mmAudioPlayer = audio
-      idx += 1
-      audio.onended = playNext
-      audio.onerror = () => speakBrowserGirl(chunks.slice(idx - 1).join(' '))
-      audio.play().catch(() => speakBrowserGirl(chunks.slice(idx - 1).join(' ')))
-    }
-    playNext()
+    stopVoice();
+    window._mmAudioStop = false;
+    const chunks = fullText
+      .split(/(?<=[.?!।])\s+/)
+      .flatMap(s => (s.length > 140 ? s.match(/.{1,140}(\s|$)/g) || [s] : [s]))
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (!chunks.length) return;
+    let idx = 0;
+    setIsSpeaking(true);
+    const playNext = async () => {
+      if (window._mmAudioStop || idx >= chunks.length) {
+        setIsSpeaking(false);
+        return;
+      }
+      const chunkText = chunks[idx++];
+      try {
+        const res = await fetch(`${API_URL}/tts/telugu?q=${encodeURIComponent(chunkText)}`);
+        if (!res.ok) throw new Error("TTS API error");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.playbackRate = 1.08;
+        window._mmAudioPlayer = audio;
+        audio.onended = () => { URL.revokeObjectURL(url); playNext(); };
+        audio.onerror = () => { URL.revokeObjectURL(url); speakBrowserGirl(chunkText); };
+        await audio.play();
+      } catch (err) {
+        speakBrowserGirl(chunkText);
+      }
+    };
+    playNext();
   }
   function playOneTapTodayBriefing() {
     if (!data) return
@@ -124,7 +140,7 @@ export default function PartnerPortal() {
   const todayPays = data?.TodayPayments || []
   const dueList = (data?.DueCustomers || []).filter(c => {
     const q = search.toLowerCase().trim()
-    return !q || [c.ReferenceName, c.CustomerName, c.CustomerCode].some(v => (v || '').toLowerCase().includes(q))
+    return !q || [c.ReferenceName, c.CustomerName, c.DisplayName, getBestName(c), c.CustomerCode].some(v => (v || '').toLowerCase().includes(q))
   })
 
   return (
@@ -207,7 +223,7 @@ export default function PartnerPortal() {
               <div key={c.CustomerID} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', padding: '14px 16px', borderRadius: '14px', background: '#fffbeb', border: '1px solid #fde68a' }}>
                 <div>
                   <div style={{ fontSize: '15px', fontWeight: 800, color: '#0f172a' }}>{idx + 1}. {getBestName(c)} <span style={{ fontSize: '13.5px', color: '#64748b' }}>({c.CustomerCode})</span></div>
-                  <div style={{ fontSize: '14px', color: '#475569', fontWeight: 600, marginTop: '4px' }}>పాత బకాయి: ₹{Math.round(c.OpeningDue).toLocaleString('en-IN')} • పాలు: ₹{Math.round(c.MilkDue).toLocaleString('en-IN')} • వెన్నపూస: ₹{Math.round(c.VeenaPusaDue).toLocaleString('en-IN')}</div>
+                  <div style={{ fontSize: '14px', color: '#475569', fontWeight: 600, marginTop: '4px' }}>పాత బకాయి: ₹{Math.round((c.OpeningDue ?? c.PrevDue ?? 0)).toLocaleString('en-IN')} • పాలు: ₹{Math.round((c.MilkDue ?? c.CurrMonthBill ?? 0)).toLocaleString('en-IN')} • వెన్నపూస: ₹{Math.round((c.VeenaPusaDue ?? 0)).toLocaleString('en-IN')}</div>
                 </div>
                 <div style={{ fontSize: '18px', fontWeight: 900, color: '#b91c1c' }}>₹{Number(c.TotalDue || 0).toLocaleString('en-IN')}</div>
               </div>
