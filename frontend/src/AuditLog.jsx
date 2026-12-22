@@ -1,16 +1,15 @@
-import { API_URL, safeStorage, openWhatsAppMessage } from './utils/dairyShared'
+﻿import { API_URL, safeStorage, openWhatsAppMessage } from './utils/dairyShared'
 import { useEffect, useMemo, useState } from 'react'
 
-const API_URL = API_URL
 
 const MODULE_STYLES = {
-  'Daily Delivery': { bg: '#ccfbf1', fg: '#0f766e', icon: '🚚' },
-  'Delivery Correction': { bg: '#fee2e2', fg: '#b91c1c', icon: '✏️' },
-  'Payments': { bg: '#dcfce7', fg: '#15803d', icon: '💳' },
-  'Monthly Bills': { bg: '#fef3c7', fg: '#b45309', icon: '🧾' },
-  'Customer Master': { bg: '#e0e7ff', fg: '#4338ca', icon: '👥' },
-  'Route Order': { bg: '#f3e8ff', fg: '#7e22ce', icon: '🗺️' },
-  'Admin Security': { bg: '#fce7f3', fg: '#be185d', icon: '🔑' }
+  'Daily Delivery': { bg: '#ccfbf1', fg: '#0f766e', icon: 'ðŸšš' },
+  'Delivery Correction': { bg: '#fee2e2', fg: '#b91c1c', icon: 'âœï¸' },
+  'Payments': { bg: '#dcfce7', fg: '#15803d', icon: 'ðŸ’³' },
+  'Monthly Bills': { bg: '#fef3c7', fg: '#b45309', icon: 'ðŸ§¾' },
+  'Customer Master': { bg: '#e0e7ff', fg: '#4338ca', icon: 'ðŸ‘¥' },
+  'Route Order': { bg: '#f3e8ff', fg: '#7e22ce', icon: 'ðŸ—ºï¸' },
+  'Admin Security': { bg: '#fce7f3', fg: '#be185d', icon: 'ðŸ”‘' }
 }
 
 export default function AuditLog({ currentUser }) {
@@ -88,7 +87,7 @@ export default function AuditLog({ currentUser }) {
       if (d.CustomerCode) chips.push(`Code: ${d.CustomerCode}`)
       if (d.CustomerName) chips.push(`Name: ${d.CustomerName}`)
       if (d.MobileNumber) chips.push(`Mobile: ${d.MobileNumber}`)
-      if (d.MilkRate !== undefined) chips.push(`Milk Rate: ₹${d.MilkRate}/L`)
+      if (d.MilkRate !== undefined) chips.push(`Milk Rate: â‚¹${d.MilkRate}/L`)
       if (d.DefaultMilkQuantity !== undefined && d.DefaultMilkQuantity !== null) chips.push(`Default Qty: ${d.DefaultMilkQuantity}L`)
       if (d.MorningDelivery !== undefined || d.EveningDelivery !== undefined) {
         const shifts = [d.MorningDelivery && 'Morning', d.EveningDelivery && 'Evening'].filter(Boolean)
@@ -98,9 +97,9 @@ export default function AuditLog({ currentUser }) {
 
       if (d.PaymentMode) chips.push(`Mode: ${d.PaymentMode}`)
       if (d.PaymentDate) chips.push(`Date: ${d.PaymentDate}`)
-      if (Number(d.OpeningBalanceAmount || 0) > 0) chips.push(`Opening Paid: ₹${d.OpeningBalanceAmount}`)
-      if (Number(d.MilkAmount || 0) > 0) chips.push(`Milk Paid: ₹${d.MilkAmount}`)
-      if (Number(d.VeenaPusaAmount || 0) > 0) chips.push(`Veena Pusa Paid: ₹${d.VeenaPusaAmount}`)
+      if (Number(d.OpeningBalanceAmount || 0) > 0) chips.push(`Opening Paid: â‚¹${d.OpeningBalanceAmount}`)
+      if (Number(d.MilkAmount || 0) > 0) chips.push(`Milk Paid: â‚¹${d.MilkAmount}`)
+      if (Number(d.VeenaPusaAmount || 0) > 0) chips.push(`Veena Pusa Paid: â‚¹${d.VeenaPusaAmount}`)
 
       if (d.DeliveryDate && d.Session) chips.push(`Session: ${d.DeliveryDate} (${d.Session})`)
       if (Array.isArray(d.Deliveries)) {
@@ -157,24 +156,24 @@ export default function AuditLog({ currentUser }) {
     <div style={{ display: 'grid', gap: '18px' }}>
       <div style={{ background: 'linear-gradient(135deg, #0f4c2e 0%, #0f766e 100%)', color: '#fff', padding: '16px 20px', borderRadius: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', boxShadow: '0 4px 14px rgba(15,76,46,0.16)' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '20px', letterSpacing: '-0.2px' }}>🛡️ Security & Activity Audit Log</h2>
+          <h2 style={{ margin: 0, fontSize: '20px', letterSpacing: '-0.2px' }}>ðŸ›¡ï¸ Security & Activity Audit Log</h2>
           <p style={{ margin: '5px 0 0', fontSize: '13px', color: '#ccfbf1' }}>
-            Complete system accountability — tracks user role, IST timestamp, module, and detailed field-level changes
+            Complete system accountability â€” tracks user role, IST timestamp, module, and detailed field-level changes
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <button type="button" onClick={exportCSV} disabled={!filtered.length} style={{ padding: '10px 15px', background: 'rgba(255,255,255,0.16)', color: '#fff', border: '1px solid rgba(255,255,255,0.35)', borderRadius: '10px', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}>
-            📥 Export CSV
+            ðŸ“¥ Export CSV
           </button>
           <button type="button" onClick={loadAll} disabled={loading} style={{ padding: '10px 18px', background: '#fff', color: '#0f4c2e', border: 'none', borderRadius: '10px', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>
-            {loading ? 'Refreshing...' : '↻ Refresh Logs'}
+            {loading ? 'Refreshing...' : 'â†» Refresh Logs'}
           </button>
         </div>
       </div>
 
       {error && (
         <div style={{ padding: '12px 16px', background: '#fee2e2', color: '#b91c1c', borderRadius: '10px', fontWeight: 600 }}>
-          ⚠️ {error}
+          âš ï¸ {error}
         </div>
       )}
 
@@ -198,20 +197,20 @@ export default function AuditLog({ currentUser }) {
       </div>
 
       <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', background: '#fff', padding: '12px 14px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-        <input type="text" placeholder="🔍 Search by customer name, code, amount, status, or date..." value={search} onChange={e => setSearch(e.target.value)} style={{ flex: 1, minWidth: '230px', padding: '10px 14px', borderRadius: '9px', border: '1px solid #cbd5e1', fontSize: '13.5px' }} />
+        <input type="text" placeholder="ðŸ” Search by customer name, code, amount, status, or date..." value={search} onChange={e => setSearch(e.target.value)} style={{ flex: 1, minWidth: '230px', padding: '10px 14px', borderRadius: '9px', border: '1px solid #cbd5e1', fontSize: '13.5px' }} />
         <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} style={{ padding: '10px 14px', borderRadius: '9px', border: '1px solid #cbd5e1', fontWeight: 700, fontSize: '13px' }}>
           <option value="All">All Roles</option>
-          <option value="Admin">🛡️ Admin Only</option>
-          <option value="User">👤 User Only</option>
+          <option value="Admin">ðŸ›¡ï¸ Admin Only</option>
+          <option value="User">ðŸ‘¤ User Only</option>
         </select>
         <select value={moduleFilter} onChange={e => setModuleFilter(e.target.value)} style={{ padding: '10px 14px', borderRadius: '9px', border: '1px solid #cbd5e1', fontWeight: 700, fontSize: '13px' }}>
           <option value="All">All Modules ({logs.length})</option>
-          <option value="Daily Delivery">🚚 Daily Delivery</option>
-          <option value="Delivery Correction">✏️ Delivery Correction</option>
-          <option value="Payments">💳 Payments</option>
-          <option value="Monthly Bills">🧾 Monthly Bills</option>
-          <option value="Customer Master">👥 Customer Master</option>
-          <option value="Route Order">🗺️ Route Order</option>
+          <option value="Daily Delivery">ðŸšš Daily Delivery</option>
+          <option value="Delivery Correction">âœï¸ Delivery Correction</option>
+          <option value="Payments">ðŸ’³ Payments</option>
+          <option value="Monthly Bills">ðŸ§¾ Monthly Bills</option>
+          <option value="Customer Master">ðŸ‘¥ Customer Master</option>
+          <option value="Route Order">ðŸ—ºï¸ Route Order</option>
         </select>
         {(search || roleFilter !== 'All' || moduleFilter !== 'All') && (
           <button type="button" onClick={() => { setSearch(''); setRoleFilter('All'); setModuleFilter('All') }} style={{ padding: '10px 14px', borderRadius: '9px', border: '1px solid #cbd5e1', background: '#f8fafc', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}>
@@ -234,17 +233,17 @@ export default function AuditLog({ currentUser }) {
               <tr><td colSpan="4" style={{ padding: '26px', textAlign: 'center', color: '#64748b' }}>No audit log entries match your current filter.</td></tr>
             ) : filtered.map((row, idx) => {
               const isAdmin = row.ActorRole === 'Admin'
-              const modStyle = MODULE_STYLES[row.ModuleName] || { bg: '#f1f5f9', fg: '#334155', icon: '📌' }
+              const modStyle = MODULE_STYLES[row.ModuleName] || { bg: '#f1f5f9', fg: '#334155', icon: 'ðŸ“Œ' }
               const chips = buildDetailChips(row)
               const isExpanded = expandedId === row.LogID
               return (
                 <tr key={row.LogID} style={{ borderBottom: '1px solid #e2e8f0', background: idx % 2 === 0 ? '#ffffff' : '#f8fafc', verticalAlign: 'top' }}>
                   <td style={{ padding: '13px 16px', whiteSpace: 'nowrap', fontWeight: 600, color: '#475569', fontSize: '13px' }}>
-                    🕒 {row.CreatedAt}
+                    ðŸ•’ {row.CreatedAt}
                   </td>
                   <td style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', padding: '4px 11px', borderRadius: '999px', background: isAdmin ? '#dcfce7' : '#e0f2fe', color: isAdmin ? '#15803d' : '#0369a1', fontWeight: 800 }}>
-                      {isAdmin ? '🛡️ Admin' : '👤 User'}
+                      {isAdmin ? 'ðŸ›¡ï¸ Admin' : 'ðŸ‘¤ User'}
                     </span>
                   </td>
                   <td style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>
@@ -290,7 +289,7 @@ export default function AuditLog({ currentUser }) {
 
       {currentUser?.role === 'Admin' ? (
         <div style={{ background: '#fff', padding: '20px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
-          <h3 style={{ marginTop: 0, color: '#0f172a' }}>🔑 Manage Admin & User Access PINs</h3>
+          <h3 style={{ marginTop: 0, color: '#0f172a' }}>ðŸ”‘ Manage Admin & User Access PINs</h3>
           {msg && <div style={{ padding: '10px', background: '#dcfce7', color: '#15803d', borderRadius: '8px', marginBottom: '12px', fontWeight: 600 }}>{msg}</div>}
           <form onSubmit={saveUser} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', marginBottom: '14px' }}>
             <input required placeholder="Username (admin / user)" value={userForm.username} onChange={e => setUserForm({ ...userForm, username: e.target.value })} style={{ padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
@@ -305,16 +304,17 @@ export default function AuditLog({ currentUser }) {
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             {users.map(u => (
               <div key={u.UserID} style={{ padding: '8px 14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #cbd5e1', fontSize: '13px' }}>
-                <strong>{u.FullName}</strong> (@{u.Username}) • <span style={{ color: '#0f766e', fontWeight: 700 }}>{u.Role}</span>
+                <strong>{u.FullName}</strong> (@{u.Username}) â€¢ <span style={{ color: '#0f766e', fontWeight: 700 }}>{u.Role}</span>
               </div>
             ))}
           </div>
         </div>
       ) : (
         <div style={{ padding: '12px 16px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '12px', fontSize: '13px', color: '#475569' }}>
-          ℹ️ Signed in as <strong>User</strong>. Log out and sign in with <strong>Admin</strong> to manage security PINs.
+          â„¹ï¸ Signed in as <strong>User</strong>. Log out and sign in with <strong>Admin</strong> to manage security PINs.
         </div>
       )}
     </div>
   )
 }
+
