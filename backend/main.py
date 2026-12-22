@@ -1,5 +1,5 @@
 ﻿import logging
-from fastapi import FastAPI, HTTPException, BackgroundTasks, Request
+from fastapi import FastAPI, Query, HTTPException, BackgroundTasks, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
@@ -1566,4 +1566,5 @@ def tts_telugu(q: str = Query(..., min_length=1, max_length=500)):
         return StreamingResponse(buf, media_type="audio/mpeg", headers={"Cache-Control": "no-cache"})
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"TTS failed: {e}")
+
 
