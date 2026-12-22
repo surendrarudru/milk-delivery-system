@@ -1466,7 +1466,8 @@ def get_partner_dashboard(today_str: Optional[str] = None):
                 GROUP BY session_id
             """), {"td": today_ist}).fetchall()
             pay_rows = conn.execute(text("""
-                SELECT cp.payment_id, cp.customer_id, c.customer_name, c.reference_name, cp.total_paid, cp.payment_mode, cp.notes
+                SELECT cp.payment_id, cp.customer_id, c.customer_code, c.customer_name, c.reference_name,
+                       cp.total_paid, cp.payment_mode, cp.updated_by, cp.updated_at
                 FROM customer_payments cp
                 JOIN customers c ON c.customer_id = cp.customer_id
                 WHERE cp.payment_date = :td
@@ -1485,14 +1486,23 @@ def get_partner_dashboard(today_str: Optional[str] = None):
         for pr in pay_rows:
             amt = float(pr.total_paid or 0)
             today_paid_total += amt
+            upd_str = ""
+            if getattr(pr, "updated_at", None):
+                try:
+                    upd_str = pr.updated_at.strftime("%I:%M %p")
+                except Exception:
+                    upd_str = str(pr.updated_at)
             today_payments.append({
+                "PaymentID": pr.payment_id,
                 "CustomerID": pr.customer_id,
+                "CustomerCode": pr.customer_code or "",
                 "CustomerName": pr.customer_name,
                 "ReferenceName": pr.reference_name,
                 "DisplayName": pr.reference_name or pr.customer_name,
-                "AmountPaid": amt,
-                "PaymentMode": pr.payment_mode,
-                "Notes": pr.notes or ""
+                "TotalPaid": amt,
+                "PaymentMode": pr.payment_mode or "Cash",
+                "UpdatedBy": getattr(pr, "updated_by", None) or "Sudheer",
+                "UpdatedAt": upd_str
             })
 
         due_customers = []
@@ -1503,24 +1513,28 @@ def get_partner_dashboard(today_str: Optional[str] = None):
                 total_due_all += due
                 due_customers.append({
                     "CustomerID": c.get("CustomerID"),
+                    "CustomerCode": c.get("CustomerCode") or "",
                     "CustomerName": c.get("CustomerName"),
                     "ReferenceName": c.get("ReferenceName"),
                     "DisplayName": c.get("DisplayName") or c.get("ReferenceName") or c.get("CustomerName"),
-                    "NetDue": round(due, 2),
-                    "PrevDue": round(due, 2),
-                    "CurrMonthBill": round(float(c.get("CurrentMonthRunningBill") or 0), 2),
-                    "PaidThisMonth": round(float(c.get("PaidThisMonth") or 0), 2),
+                    "OpeningDue": round(float(c.get("OpeningDue") or 0), 2),
+                    "MilkDue": round(float(c.get("MilkDue") or 0), 2),
+                    "VeenaPusaDue": round(float(c.get("VeenaPusaDue") or 0), 2),
+                    "TotalDue": round(due, 2)
                 })
 
-        due_customers.sort(key=lambda x: x["NetDue"], reverse=True)
+        due_customers.sort(key=lambda x: x["TotalDue"], reverse=True)
         return {
-            "date": today_ist.isoformat(),
-            "morning": {"liters": round(morn_l, 2), "customers": morn_c},
-            "evening": {"liters": round(eve_l, 2), "customers": eve_c},
-            "today_payments": today_payments,
-            "today_paid_total": round(today_paid_total, 2),
-            "due_customers": due_customers,
-            "total_due_all": round(total_due_all, 2),
+            "DateFormatted": today_ist.strftime("%d %b %Y"),
+            "MorningMilkLiters": round(morn_l, 2),
+            "MorningDeliveredCount": morn_c,
+            "EveningMilkLiters": round(eve_l, 2),
+            "EveningDeliveredCount": eve_c,
+            "TodayPayments": today_payments,
+            "TodayCollectedAmount": round(today_paid_total, 2),
+            "DueCustomers": due_customers,
+            "DueCustomerCount": len(due_customers),
+            "TotalDueAmount": round(total_due_all, 2),
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
