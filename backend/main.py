@@ -947,7 +947,7 @@ def get_customers_summary():
                 r.entry_type == "DEBIT"
                 and r.category in ("Milk", "VeenaPusa")
                 and r.dt is not None
-                and r.dt >= curr_month_start
+                and str(r.dt)[:10] >= curr_month_start.isoformat()
                 and cid not in finalized_curr_custs
             )
             if is_curr_unfinalized:
