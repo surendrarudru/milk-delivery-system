@@ -45,15 +45,31 @@ export const safeStorage = {
   }
 }
 
-export function openWhatsAppMessage(mobile, text) {
-  const digits = String(mobile || '').replace(/\D/g, '')
-  if (digits.length < 10) return false
-  const phone91 = '91' + digits.slice(-10)
-  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
-  if (isMobile) {
-    window.open('https://whatsapp.com' + phone91 + '&text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer')
-  } else {
-    window.location.href = 'whatsapp://send?phone=' + phone91 + '&text=' + encodeURIComponent(text)
-  }
-  return true
+export function openWhatsAppMessage(phone, message) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  const clean = digits.length === 10 ? "91" + digits : digits;
+  const url = `https://wa.me{clean}?text=${encodeURIComponent(message || "")}`;
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+export function installAuthFetchInterceptor(onUnauthorized) {
+  if (window.__milkAuthFetchInstalled) return;
+  window.__milkAuthFetchInstalled = true;
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const urlStr = typeof input === "string" ? input : (input && input.url) || "";
+    const apiBase = getApiBaseUrl();
+    if (urlStr.startsWith(apiBase) || urlStr.includes("onrender.com")) {
+      const token = localStorage.getItem("admin_token") || localStorage.getItem("milk_admin_token") || "";
+      const headers = new Headers(init.headers || (typeof input !== "string" && input.headers) || {});
+      if (token && !headers.has("X-Admin-Token")) {
+        headers.set("X-Admin-Token", token);
+      }
+      init = { ...init, headers };
+    }
+    const res = await origFetch(input, init);
+    if (res.status === 401 && typeof onUnauthorized === "function") {
+      onUnauthorized();
+    }
+    return res;
+  };
 }

@@ -1140,7 +1140,7 @@ def get_reports_monthly_overview(year: int, month: int):
 # ==========================================
 # REDESIGNED 3-ROLE SECURITY & AUDIT ENGINE
 # ==========================================
-ADMIN_SECRET = os.getenv("ADMIN_SECRET", "MilkManager_Secure_2026_Key")
+ADMIN_SECRET = os.getenv("ADMIN_SECRET", "")
 IST = timezone(timedelta(hours=5, minutes=30))
 
 

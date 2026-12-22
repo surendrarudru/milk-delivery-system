@@ -1,3 +1,4 @@
+import { installAuthFetchInterceptor } from "./utils/dairyShared";
 import './liquid-glass.css'
 import { safeStorage } from './utils/dairyShared'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -57,6 +58,10 @@ const TAB_TO_PATH = {
 const PATH_TO_TAB = Object.fromEntries(Object.entries(TAB_TO_PATH).map(([k, v]) => [v, k]))
 
 export default function App() {
+  installAuthFetchInterceptor(() => {
+    localStorage.removeItem("admin_token");
+    localStorage.removeItem("milk_admin_token");
+  });
   const [adminAuth, setAdminAuth] = useState(() => {
     try { return JSON.parse(safeStorage.get('mm_admin_auth') || 'null') } catch { return null }
   })
