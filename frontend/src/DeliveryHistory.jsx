@@ -234,36 +234,72 @@ export default function DeliveryHistory({ customer }) {
         </div>
 
         <div style={{ padding: '16px 18px', display: 'grid', gap: '14px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
+          {/* Row 1: Step-by-Step Justification of Customer Card Balance */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '10px' }}>
             <div style={{ background: '#fff', padding: '12px', borderRadius: '10px', border: '1px solid #fde68a' }}>
-              <div style={{ fontSize: '12px', color: '#78350f', fontWeight: 700 }}>Total Milk ({monthName})</div>
-              <div style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', marginTop: '3px' }}>{Number(milkQty).toFixed(2)} L</div>
-              <div style={{ fontSize: '12.5px', color: '#15803d', fontWeight: 700 }}>&#8377;{milkAmt.toFixed(2)}</div>
-            </div>
-
-            <div style={{ background: '#fff', padding: '12px', borderRadius: '10px', border: '1px solid #fde68a' }}>
-              <div style={{ fontSize: '12px', color: '#78350f', fontWeight: 700 }}>Previous Month Due</div>
-              <div style={{ fontSize: '18px', fontWeight: 800, color: prevDue > 0 ? '#b45309' : '#64748b', marginTop: '3px' }}>&#8377;{prevDue.toFixed(2)}</div>
-              {vpAmt > 0 && <div style={{ fontSize: '12px', color: '#92400e', fontWeight: 700 }}>Veena Pusa: &#8377;{vpAmt.toFixed(2)}</div>}
+              <div style={{ fontSize: '11.5px', color: '#78350f', fontWeight: 700, textTransform: 'uppercase' }}>1. Previous Month Due</div>
+              <div style={{ fontSize: '19px', fontWeight: 800, color: prevDue > 0 ? '#b45309' : '#64748b', marginTop: '4px' }}>₹{prevDue.toFixed(2)}</div>
+              {vpAmt > 0 && <div style={{ fontSize: '11.5px', color: '#92400e', fontWeight: 700 }}>Veena Pusa: ₹{vpAmt.toFixed(2)}</div>}
             </div>
 
             <div style={{ background: '#fff', padding: '12px', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
-              <div style={{ fontSize: '12px', color: '#166534', fontWeight: 700 }}>{monthName} Paid</div>
-              <div style={{ fontSize: '18px', fontWeight: 800, color: '#15803d', marginTop: '3px' }}>&#8377;{monthPaid.toFixed(2)}</div>
-              <div style={{ fontSize: '12px', color: '#475569' }}>Month Bill Balance: &#8377;{monthNetDue.toFixed(2)}</div>
+              <div style={{ fontSize: '11.5px', color: '#166534', fontWeight: 700, textTransform: 'uppercase' }}>2. {monthName} Payments</div>
+              <div style={{ fontSize: '19px', fontWeight: 800, color: '#15803d', marginTop: '4px' }}>₹{monthPaid.toFixed(2)}</div>
+              <div style={{ fontSize: '11.5px', color: '#475569' }}>Total Paid (All): ₹{totalPaidAll.toFixed(2)}</div>
+            </div>
+
+            <div style={{
+              background: overallNet > 0.01 ? '#fef2f2' : overallNet < -0.01 ? '#eff6ff' : '#ecfdf5',
+              padding: '12px',
+              borderRadius: '10px',
+              border: overallNet > 0.01 ? '1.5px solid #fca5a5' : overallNet < -0.01 ? '1.5px solid #93c5fd' : '1.5px solid #6ee7b7'
+            }}>
+              <div style={{ fontSize: '11.5px', color: '#334155', fontWeight: 700, textTransform: 'uppercase' }}>3. Card Balance Status</div>
+              <div style={{
+                fontSize: '19px',
+                fontWeight: 900,
+                marginTop: '4px',
+                color: overallNet > 0.01 ? '#dc2626' : overallNet < -0.01 ? '#1d4ed8' : '#047857'
+              }}>
+                {overallNet > 0.01
+                  ? `₹${overallNet.toFixed(2)} DUE`
+                  : overallNet < -0.01
+                  ? `₹${Math.abs(overallNet).toFixed(2)} ADVANCE`
+                  : 'NO DUE (₹0.00)'}
+              </div>
+              <div style={{ fontSize: '11px', color: '#475569', fontWeight: 600 }}>
+                {overallNet > 0.01
+                  ? 'Pending finalized balance'
+                  : overallNet < -0.01
+                  ? 'Extra credit carried forward'
+                  : 'All previous bills cleared'}
+              </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', padding: '12px 16px', borderRadius: '12px', background: overallNet > 0.01 ? '#fef2f2' : '#dcfce7', border: overallNet > 0.01 ? '1.5px solid #fca5a5' : '1.5px solid #86efac' }}>
+          {/* Row 2: Running Month Unfinalized Bill (Explains why it is separate from Card Due) */}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
+            padding: '12px 16px',
+            borderRadius: '12px',
+            background: '#fffbeb',
+            border: '1.5px dashed #f59e0b'
+          }}>
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>Overall Total Paid (All Months)</div>
-              <div style={{ fontSize: '17px', fontWeight: 800, color: '#15803d' }}>&#8377;{totalPaidAll.toFixed(2)}</div>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
+                4. Running Month Bill ({monthName} {year}) {isDraftBill ? '• Not Finalized Yet' : '• Finalized'}
+              </div>
+              <div style={{ fontSize: '13px', color: '#78350f', marginTop: '2px' }}>
+                Delivered Milk: <strong>{Number(milkQty).toFixed(2)} L</strong> × ₹{rate}/L {isDraftBill ? '(Added to card only after month-end finalize)' : ''}
+              </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>Overall Net Balance Due</div>
-              <div style={{ fontSize: '20px', fontWeight: 900, color: overallNet > 0.01 ? '#dc2626' : '#15803d' }}>
-                {overallNet > 0.01 ? `\u20B9${overallNet.toFixed(2)} DUE` : overallNet < -0.01 ? `\u20B9${Math.abs(overallNet).toFixed(2)} ADVANCE` : 'PAID (\u20B90.00)'}
-              </div>
+              <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#92400e' }}>Running Bill Amount</div>
+              <div style={{ fontSize: '20px', fontWeight: 900, color: '#b45309' }}>₹{(milkAmt + vpAmt).toFixed(2)}</div>
             </div>
           </div>
         </div>
