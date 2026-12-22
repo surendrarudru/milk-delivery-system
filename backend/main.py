@@ -909,29 +909,54 @@ def get_customers_summary():
                 FROM customers ORDER BY customer_id
             """)).fetchall()
 
+            today_ist = datetime.now(IST).date()
+            curr_month_start = today_ist.replace(day=1)
+
+            fin_rows = conn.execute(text("""
+                SELECT customer_id FROM monthly_bills
+                WHERE bill_year = :y AND bill_month = :m AND LOWER(COALESCE(bill_status, '')) = 'finalized'
+            """), {"y": today_ist.year, "m": today_ist.month}).fetchall()
+            finalized_curr_custs = {r.customer_id for r in fin_rows}
+
             led = conn.execute(text("""
-                SELECT customer_id, category, entry_type, COALESCE(SUM(amount), 0) AS tot
-                FROM ledger_entries GROUP BY customer_id, category, entry_type
+                SELECT customer_id, category, entry_type, entry_date, COALESCE(amount, 0) AS tot
+                FROM ledger_entries
+                GROUP BY customer_id, category, entry_type, entry_date
             """)).fetchall()
 
         bal_map = {}
+        running_map = {}
         for r in led:
-            b = bal_map.setdefault(r.customer_id, {"OpeningBalance": Decimal("0"), "Milk": Decimal("0"), "VeenaPusa": Decimal("0")})
+            cid = r.customer_id
+            b = bal_map.setdefault(cid, {"OpeningBalance": Decimal("0"), "Milk": Decimal("0"), "VeenaPusa": Decimal("0")})
             val = Decimal(str(r.tot or 0))
-            b[r.category] = b.get(r.category, Decimal("0")) + (val if r.entry_type == "DEBIT" else -val)
+            is_curr_unfinalized = (
+                r.entry_type == "DEBIT"
+                and r.category in ("Milk", "VeenaPusa")
+                and r.entry_date is not None
+                and r.entry_date >= curr_month_start
+                and cid not in finalized_curr_custs
+            )
+            if is_curr_unfinalized:
+                running_map[cid] = running_map.get(cid, Decimal("0")) + val
+            else:
+                b[r.category] = b.get(r.category, Decimal("0")) + (val if r.entry_type == "DEBIT" else -val)
 
         out = []
         for c in custs:
             d = dict(c._mapping)
-            bals = bal_map.get(c.CustomerID, {"OpeningBalance": Decimal("0"), "Milk": Decimal("0"), "VeenaPusa": Decimal("0")})
+            cid = c.CustomerID
+            bals = bal_map.get(cid, {"OpeningBalance": Decimal("0"), "Milk": Decimal("0"), "VeenaPusa": Decimal("0")})
             net = sum(bals.values())
-            due = net if net > 0 else Decimal("0")
-            adv = -net if net < 0 else Decimal("0")
+            due = net if net >= Decimal("1") else Decimal("0")
+            adv = -net if net <= Decimal("-1") else Decimal("0")
+            running_amt = running_map.get(cid, Decimal("0"))
             d["AccountBalances"] = {k: float(v) for k, v in bals.items()}
             d["TotalDue"] = float(due)
             d["TotalAdvance"] = float(adv)
-            d["PaymentStatus"] = "DUE" if due > 0 else ("ADVANCE" if adv > 0 else "NO DUE")
-            d["StatusAmount"] = float(due if due > 0 else adv)
+            d["CurrentMonthRunning"] = float(running_amt)
+            d["PaymentStatus"] = "DUE" if due >= Decimal("1") else ("ADVANCE" if adv >= Decimal("1") else "NO DUE")
+            d["StatusAmount"] = float(due if due >= Decimal("1") else adv)
             out.append(d)
         return out
     except Exception as e:
