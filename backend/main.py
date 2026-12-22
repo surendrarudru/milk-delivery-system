@@ -1458,7 +1458,7 @@ def get_partner_dashboard(today_str: Optional[str] = None):
     try:
         today_ist = date.fromisoformat(today_str) if today_str else datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
         summary_list = get_customers_summary()
-        with engine.connect() as conn:
+        with engine.begin() as conn:
             del_rows = conn.execute(text("""
                 SELECT session, COALESCE(SUM(milk_quantity), 0) AS total_l, COUNT(DISTINCT customer_id) AS cnt
                 FROM delivery_details
