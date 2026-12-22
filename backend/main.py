@@ -918,11 +918,24 @@ def get_customers_summary():
             """), {"y": today_ist.year, "m": today_ist.month}).fetchall()
             finalized_curr_custs = {r.customer_id for r in fin_rows}
 
-            led = conn.execute(text("""
-                SELECT customer_id, category, entry_type, entry_date, COALESCE(amount, 0) AS tot
-                FROM ledger_entries
-                GROUP BY customer_id, category, entry_type, entry_date
-            """)).fetchall()
+            # Detect actual date column in ledger_entries safely
+            cols = [r[0] for r in conn.execute(text("""
+                SELECT column_name FROM information_schema.columns WHERE table_name = 'ledger_entries'
+            """)).fetchall()]
+            date_col = "transaction_date" if "transaction_date" in cols else ("entry_date" if "entry_date" in cols else ("created_at" if "created_at" in cols else None))
+
+            if date_col:
+                led = conn.execute(text(f"""
+                    SELECT customer_id, category, entry_type, DATE({date_col}) AS dt, COALESCE(amount, 0) AS tot
+                    FROM ledger_entries
+                    GROUP BY customer_id, category, entry_type, DATE({date_col})
+                """)).fetchall()
+            else:
+                led = conn.execute(text("""
+                    SELECT customer_id, category, entry_type, NULL AS dt, COALESCE(amount, 0) AS tot
+                    FROM ledger_entries
+                    GROUP BY customer_id, category, entry_type
+                """)).fetchall()
 
         bal_map = {}
         running_map = {}
@@ -933,8 +946,8 @@ def get_customers_summary():
             is_curr_unfinalized = (
                 r.entry_type == "DEBIT"
                 and r.category in ("Milk", "VeenaPusa")
-                and r.entry_date is not None
-                and r.entry_date >= curr_month_start
+                and r.dt is not None
+                and r.dt >= curr_month_start
                 and cid not in finalized_curr_custs
             )
             if is_curr_unfinalized:
