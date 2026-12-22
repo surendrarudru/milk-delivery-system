@@ -293,8 +293,9 @@ export async function createTeluguMonthlyReportPreview({
   drawRoundedRect(ctx, gridLeft, notesY, gridWidth, 54, 12, 'rgba(255, 253, 247, 0.90)', '#6b7280', 1.3)
 
   const autoExtras = []
-  if (Number(veenaPusaQuantity) > 0) {
-    autoExtras.push(`వెన్నపూస: ${veenaPusaQuantity} KG (${formatINR(veenaPusaAmount)})`)
+  if (Number(veenaPusaAmount) > 0 || Number(veenaPusaQuantity) > 0) {
+    const vpLabel = Number(veenaPusaQuantity) > 0 ? `${veenaPusaQuantity} KG (${formatINR(veenaPusaAmount)})` : formatINR(veenaPusaAmount)
+    autoExtras.push(`వెన్నపూస: ${vpLabel}`)
   }
   const prevTotal =
     Math.max(0, Number(previousOpeningBalance || 0)) +
