@@ -8,6 +8,7 @@ export default function CustomerLedger({ customer }) {
 
   const [entries, setEntries] = useState([]);
   const [balances, setBalances] = useState({ OpeningBalance: 0, Milk: 0, VeenaPusa: 0 });
+  const [finalizedMonths, setFinalizedMonths] = useState(new Set());
   const [filterType, setFilterType] = useState("ALL");
   const [accountFilter, setAccountFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
@@ -21,9 +22,13 @@ export default function CustomerLedger({ customer }) {
     setLoading(true);
     setErrMsg("");
     try {
-      const res = await fetch(`${API_URL}/customers/${cid}/ledger`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      const [ledRes, billRes] = await Promise.all([
+        fetch(`${API_URL}/customers/${cid}/ledger`),
+        fetch(`${API_URL}/monthly-bills`).catch(() => null),
+      ]);
+
+      if (!ledRes.ok) throw new Error(`HTTP ${ledRes.status}`);
+      const data = await ledRes.json();
       const list = Array.isArray(data)
         ? data
         : data.transactions || data.entries || data.ledger || data.items || Object.values(data).find(Array.isArray) || [];
@@ -31,6 +36,22 @@ export default function CustomerLedger({ customer }) {
       if (data.balances || data.AccountBalances) {
         setBalances(data.balances || data.AccountBalances);
       }
+
+      const finSet = new Set();
+      if (billRes && billRes.ok) {
+        const bData = await billRes.json();
+        const bList = Array.isArray(bData) ? bData : bData.bills || bData.items || [];
+        for (const b of bList) {
+          const bCid = b.CustomerID || b.customer_id;
+          const st = String(b.BillStatus || b.bill_status || "").trim().toLowerCase();
+          const yr = b.BillYear || b.bill_year;
+          const mo = b.BillMonth || b.bill_month;
+          if (Number(bCid) === Number(cid) && st === "finalized" && yr && mo) {
+            finSet.add(`${yr}-${String(mo).padStart(2, "0")}`);
+          }
+        }
+      }
+      setFinalizedMonths(finSet);
     } catch (e) {
       console.error("Ledger load error:", e);
       setErrMsg("Could not load ledger entries. Please tap Refresh.");
@@ -50,7 +71,10 @@ export default function CustomerLedger({ customer }) {
     return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   };
 
-  // Sort oldest -> newest first so we can derive exact amount even if key name varies
+  // Current IST year-month (YYYY-MM)
+  const nowIst = new Date(Date.now() + 5.5 * 3600 * 1000);
+  const currYm = `${nowIst.getUTCFullYear()}-${String(nowIst.getUTCMonth() + 1).padStart(2, "0")}`;
+
   const sortedRaw = [...entries].sort((a, b) => {
     const da = String(a.EntryDate || a.entry_date || a.TransactionDate || a.transaction_date || "");
     const db = String(b.EntryDate || b.entry_date || b.TransactionDate || b.transaction_date || "");
@@ -58,14 +82,16 @@ export default function CustomerLedger({ customer }) {
     return Number(a.LedgerID || a.ledger_id || a.EntryID || a.entry_id || 0) - Number(b.LedgerID || b.ledger_id || b.EntryID || b.entry_id || 0);
   });
 
-  let prevBal = 0;
+  let prevAllBal = 0;
+  let settledRunning = 0;
+  let unfinalizedRunning = 0;
+
   const enriched = sortedRaw.map((item, idx) => {
     const desc = item.Description || item.description || "";
     const cat = item.Category || item.category || "Milk";
     const dt = item.EntryDate || item.entry_date || item.TransactionDate || item.transaction_date || "";
     const id = item.LedgerID || item.ledger_id || item.EntryID || item.entry_id || idx;
 
-    // Extract any explicit debit/credit/amount field regardless of casing
     let debitVal = 0;
     let creditVal = 0;
     let genericAmt = 0;
@@ -85,7 +111,7 @@ export default function CustomerLedger({ customer }) {
 
     const rawType = String(item.EntryType || item.entry_type || item.Type || item.type || "").toUpperCase();
     const descLooksCredit = /payment|received|paid|advance/i.test(desc);
-    const balDropped = hasBackendRunning && backendRunning < prevBal;
+    const balDropped = hasBackendRunning && backendRunning < prevAllBal;
 
     const isCredit =
       rawType === "CREDIT" ||
@@ -93,14 +119,31 @@ export default function CustomerLedger({ customer }) {
       (!rawType && creditVal === 0 && debitVal === 0 && (descLooksCredit || balDropped));
 
     const etype = isCredit ? "CREDIT" : "DEBIT";
-
     let amt = isCredit ? (creditVal || genericAmt) : (debitVal || genericAmt);
     if (amt === 0 && hasBackendRunning) {
-      amt = Math.abs(backendRunning - prevBal);
+      amt = Math.abs(backendRunning - prevAllBal);
     }
 
-    const closingBal = hasBackendRunning ? backendRunning : (isCredit ? prevBal - amt : prevBal + amt);
-    prevBal = closingBal;
+    const allBal = hasBackendRunning ? backendRunning : (isCredit ? prevAllBal - amt : prevAllBal + amt);
+    prevAllBal = allBal;
+
+    // Detect if this DEBIT is an unfinalized current-month bill
+    const dtYm = String(dt).slice(0, 7);
+    const mMatch = desc.match(/\b(0?[1-9]|1[0-2])\/(20\d{2})\b/);
+    const descYm = mMatch ? `${mMatch[2]}-${mMatch[1].padStart(2, "0")}` : "";
+    const targetYm = descYm || dtYm;
+
+    const isUnfinalizedCurrent =
+      !isCredit &&
+      (cat === "Milk" || cat === "VeenaPusa") &&
+      targetYm === currYm &&
+      !finalizedMonths.has(currYm);
+
+    if (isUnfinalizedCurrent) {
+      unfinalizedRunning += amt;
+    } else {
+      settledRunning += isCredit ? -amt : amt;
+    }
 
     return {
       id,
@@ -109,7 +152,8 @@ export default function CustomerLedger({ customer }) {
       cat,
       desc: desc || (isCredit ? "Payment Received" : `${cat} Bill`),
       dt,
-      closingBal,
+      isUnfinalizedCurrent,
+      closingBal: settledRunning,
     };
   });
 
@@ -118,16 +162,12 @@ export default function CustomerLedger({ customer }) {
     .filter((row) => (filterType === "ALL" ? true : row.etype === filterType))
     .filter((row) => (accountFilter === "ALL" ? true : row.cat === accountFilter));
 
-  const netBalance = enriched.length > 0
-    ? enriched[enriched.length - 1].closingBal
-    : (Number(balances.OpeningBalance || 0) + Number(balances.Milk || 0) + Number(balances.VeenaPusa || 0));
-
   const creditCount = enriched.filter((r) => r.etype === "CREDIT").length;
   const debitCount = enriched.filter((r) => r.etype === "DEBIT").length;
 
   return (
     <div style={{ fontFamily: "inherit", color: "#0f172a" }}>
-      {/* Top UPI-Style Summary Card */}
+      {/* Top UPI-Style Summary Card (Matches Customer Master Due Status) */}
       <div
         style={{
           background: "linear-gradient(135deg, #065f46 0%, #047857 100%)",
@@ -147,12 +187,27 @@ export default function CustomerLedger({ customer }) {
             Statement • {cname} ({ccode})
           </div>
           <div style={{ fontSize: "24px", fontWeight: 800, marginTop: "4px" }}>
-            {netBalance >= 1
-              ? `₹${netBalance.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} Due`
-              : netBalance <= -1
-              ? `₹${Math.abs(netBalance).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} Advance`
+            {settledRunning >= 1
+              ? `₹${settledRunning.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} Due`
+              : settledRunning <= -1
+              ? `₹${Math.abs(settledRunning).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} Advance`
               : "₹0 • All Settled"}
           </div>
+          {unfinalizedRunning > 0 && (
+            <div
+              style={{
+                display: "inline-block",
+                marginTop: "6px",
+                background: "rgba(255,255,255,0.18)",
+                padding: "3px 10px",
+                borderRadius: "999px",
+                fontSize: "12px",
+                fontWeight: 600,
+              }}
+            >
+              ⏳ Current Month Running (Not Finalized): ₹{unfinalizedRunning.toLocaleString("en-IN")}
+            </div>
+          )}
         </div>
 
         <button
@@ -238,8 +293,8 @@ export default function CustomerLedger({ customer }) {
                   alignItems: "center",
                   justifyContent: "space-between",
                   padding: "12px 14px",
-                  background: "#ffffff",
-                  border: "1px solid #e2e8f0",
+                  background: tx.isUnfinalizedCurrent ? "#fffbeb" : "#ffffff",
+                  border: tx.isUnfinalizedCurrent ? "1px dashed #f59e0b" : "1px solid #e2e8f0",
                   borderRadius: "12px",
                   boxShadow: "0 1px 2px rgba(15,23,42,0.03)",
                 }}
@@ -250,8 +305,8 @@ export default function CustomerLedger({ customer }) {
                       width: "38px",
                       height: "38px",
                       borderRadius: "50%",
-                      background: isPaid ? "#dcfce7" : "#fef3c7",
-                      color: isPaid ? "#15803d" : "#b45309",
+                      background: isPaid ? "#dcfce7" : tx.isUnfinalizedCurrent ? "#fef3c7" : "#fee2e2",
+                      color: isPaid ? "#15803d" : tx.isUnfinalizedCurrent ? "#b45309" : "#b91c1c",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -260,13 +315,13 @@ export default function CustomerLedger({ customer }) {
                       flexShrink: 0,
                     }}
                   >
-                    {isPaid ? "↙" : "↗"}
+                    {isPaid ? "↙" : tx.isUnfinalizedCurrent ? "⏳" : "↗"}
                   </div>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: "14px", color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                       {tx.desc}
                     </div>
-                    <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px", display: "flex", gap: "6px", alignItems: "center" }}>
+                    <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px", display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
                       {tx.dt && <span>{formatDate(tx.dt)}</span>}
                       {tx.dt && <span>•</span>}
                       <span
@@ -281,6 +336,20 @@ export default function CustomerLedger({ customer }) {
                       >
                         {tx.cat === "VeenaPusa" ? "Veena Pusa" : tx.cat === "OpeningBalance" ? "Opening" : "Milk"}
                       </span>
+                      {tx.isUnfinalizedCurrent && (
+                        <span
+                          style={{
+                            background: "#fef3c7",
+                            color: "#92400e",
+                            padding: "1px 6px",
+                            borderRadius: "4px",
+                            fontSize: "11px",
+                            fontWeight: 700,
+                          }}
+                        >
+                          Draft / Running
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -290,7 +359,7 @@ export default function CustomerLedger({ customer }) {
                     style={{
                       fontWeight: 800,
                       fontSize: "15px",
-                      color: isPaid ? "#15803d" : "#0f172a",
+                      color: isPaid ? "#15803d" : tx.isUnfinalizedCurrent ? "#b45309" : "#0f172a",
                     }}
                   >
                     {isPaid ? `+ ₹${tx.amt.toLocaleString("en-IN")}` : `- ₹${tx.amt.toLocaleString("en-IN")}`}
@@ -300,10 +369,18 @@ export default function CustomerLedger({ customer }) {
                       fontSize: "11.5px",
                       fontWeight: 600,
                       marginTop: "2px",
-                      color: tx.closingBal >= 1 ? "#dc2626" : tx.closingBal <= -1 ? "#0369a1" : "#15803d",
+                      color: tx.isUnfinalizedCurrent
+                        ? "#b45309"
+                        : tx.closingBal >= 1
+                        ? "#dc2626"
+                        : tx.closingBal <= -1
+                        ? "#0369a1"
+                        : "#15803d",
                     }}
                   >
-                    {tx.closingBal >= 1
+                    {tx.isUnfinalizedCurrent
+                      ? "Not Finalized Yet"
+                      : tx.closingBal >= 1
                       ? `Bal: ₹${tx.closingBal.toLocaleString("en-IN")} Due`
                       : tx.closingBal <= -1
                       ? `Bal: ₹${Math.abs(tx.closingBal).toLocaleString("en-IN")} Adv`
