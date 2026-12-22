@@ -259,7 +259,7 @@ export default function Reports() {
                     <td style={{ padding: '10px', color: r.OldDue > 0 ? '#b45309' : '#64748b' }}>&#8377;{r.OldDue.toFixed(2)}</td>
                     <td style={{ padding: '10px', color: '#15803d', fontWeight: 600 }}>&#8377;{r.PaidAmt.toFixed(2)}</td>
                     <td style={{ padding: '10px', fontWeight: 800, color: r.NetDue > 0.01 ? '#dc2626' : '#15803d' }}>
-                      {r.NetDue > 0.01 ? `\u20B9${r.NetDue.toFixed(2)} DUE` : r.NetDue < -0.01 ? `\u20B9${Math.abs(r.NetDue).toFixed(2)} ADV` : 'PAID (\u20B90)'}
+                      {r.NetDue > 0.01 ? `\u20B9${r.NetDue.toFixed(2)} DUE` : r.NetDue < -0.01 ? `\u20B9${Math.abs(r.NetDue).toFixed(2)} ADV` : 'NO DUE'}
                     </td>
                   </tr>
                 ))}

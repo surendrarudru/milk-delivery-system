@@ -742,6 +742,7 @@ def _sync_bill_to_ledger(conn, bill_id: int, customer_id: int, year: int, month:
             conn.execute(text("DELETE FROM ledger_entries WHERE ledger_id = :lid"), {"lid": existing_led.ledger_id})
 
 def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
+    _fix_vp_categories(conn)
     sd = date(year, month, 1)
     ed = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
     dt = conn.execute(text("""
@@ -904,9 +905,21 @@ async def notify_undelivered_deliveries(payload: dict):
 
 
 @app.get("/customers-summary")
+def _fix_vp_categories(conn):
+    try:
+        conn.execute(text("""
+            UPDATE ledger_entries
+            SET category = 'VeenaPusa'
+            WHERE (LOWER(COALESCE(description, '')) LIKE '%veena pusa%' OR LOWER(COALESCE(description, '')) LIKE '%veenapusa%')
+              AND category <> 'VeenaPusa'
+        """))
+    except Exception:
+        pass
+
 def get_customers_summary():
     try:
-        with engine.connect() as conn:
+        with engine.begin() as conn:
+            _fix_vp_categories(conn)
             custs = conn.execute(text("""
                 SELECT customer_id AS "CustomerID", customer_code AS "CustomerCode",
                        customer_name AS "CustomerName", reference_name AS "ReferenceName",
@@ -1456,7 +1469,7 @@ def create_or_update_admin_user(req: AdminUserCreate):
 @app.get("/partner/dashboard")
 def get_partner_dashboard(today_str: Optional[str] = None):
     try:
-        today_ist = date.fromisoformat(today_str) if today_str else datetime.now(IST).date()
+        today_ist = date.fromisoformat(today_str) if today_str else datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
         summary_list = get_customers_summary()
         with engine.connect() as conn:
             del_rows = conn.execute(text("""

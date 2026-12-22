@@ -1,7 +1,7 @@
 import { API_URL, safeStorage, openWhatsAppMessage } from './utils/dairyShared'
 import { useEffect, useMemo, useState } from 'react'
 
-const PROD_API = API_URL
+const API_URL = API_URL
 
 const MODULE_STYLES = {
   'Daily Delivery': { bg: '#ccfbf1', fg: '#0f766e', icon: '🚚' },
