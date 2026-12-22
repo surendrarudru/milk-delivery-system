@@ -1,18 +1,27 @@
 ﻿import React, { useState, useEffect } from "react";
 import { getApiBaseUrl } from "./utils/dairyShared";
 
-export default function CustomerLedger({ customerId, customerName, customerCode }) {
+export default function CustomerLedger(props) {
+  const custObj = props.customer || props.selectedCustomer || {};
+  const cid = props.customerId || props.customer_id || custObj.CustomerID || custObj.customer_id || custObj.id;
+  const cname = props.customerName || props.customer_name || custObj.CustomerName || custObj.customer_name || "";
+  const ccode = props.customerCode || props.customer_code || custObj.CustomerCode || custObj.customer_code || "";
+
   const [entries, setEntries] = useState([]);
   const [balances, setBalances] = useState({ OpeningBalance: 0, Milk: 0, VeenaPusa: 0 });
-  const [filterType, setFilterType] = useState("ALL"); // ALL | CREDIT | DEBIT
+  const [filterType, setFilterType] = useState("ALL");
   const [accountFilter, setAccountFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
 
   const fetchLedger = async () => {
+    if (!cid) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const base = getApiBaseUrl();
-      const res = await fetch(`${base}/customers/${customerId}/ledger`);
+      const res = await fetch(`${base}/customers/${cid}/ledger`);
       if (res.ok) {
         const data = await res.json();
         setEntries(Array.isArray(data.entries) ? data.entries : Array.isArray(data) ? data : []);
@@ -26,8 +35,8 @@ export default function CustomerLedger({ customerId, customerName, customerCode 
   };
 
   useEffect(() => {
-    if (customerId) fetchLedger();
-  }, [customerId]);
+    fetchLedger();
+  }, [cid]);
 
   const formatDate = (raw) => {
     if (!raw) return "";
@@ -36,7 +45,6 @@ export default function CustomerLedger({ customerId, customerName, customerCode 
     return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   };
 
-  // Compute running balance chronologically then show newest first (like GPay/PhonePe)
   const chrono = [...entries].sort((a, b) => (a.EntryID || a.entry_id || 0) - (b.EntryID || b.entry_id || 0));
   let running = 0;
   const enriched = chrono.map((item) => {
@@ -65,7 +73,9 @@ export default function CustomerLedger({ customerId, customerName, customerCode 
     .filter((row) => (filterType === "ALL" ? true : row.etype === filterType))
     .filter((row) => (accountFilter === "ALL" ? true : row.cat === accountFilter));
 
-  const netBalance = enriched.length > 0 ? enriched[0].closingBal : (Number(balances.OpeningBalance || 0) + Number(balances.Milk || 0) + Number(balances.VeenaPusa || 0));
+  const netBalance = enriched.length > 0
+    ? enriched[0].closingBal
+    : (Number(balances.OpeningBalance || 0) + Number(balances.Milk || 0) + Number(balances.VeenaPusa || 0));
 
   return (
     <div style={{ fontFamily: "inherit", color: "#0f172a" }}>
@@ -86,7 +96,7 @@ export default function CustomerLedger({ customerId, customerName, customerCode 
       >
         <div>
           <div style={{ fontSize: "12px", opacity: 0.85, textTransform: "uppercase", letterSpacing: "0.5px" }}>
-            Statement • {customerName} ({customerCode})
+            Statement {cname ? `• ${cname}` : ""} {ccode ? `(${ccode})` : ""}
           </div>
           <div style={{ fontSize: "24px", fontWeight: 800, marginTop: "4px" }}>
             {netBalance >= 1
@@ -184,7 +194,6 @@ export default function CustomerLedger({ customerId, customerName, customerCode 
                   boxShadow: "0 1px 2px rgba(15,23,42,0.03)",
                 }}
               >
-                {/* Left Icon + Title + Date */}
                 <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
                   <div
                     style={{
@@ -226,7 +235,6 @@ export default function CustomerLedger({ customerId, customerName, customerCode 
                   </div>
                 </div>
 
-                {/* Right Amount + Closing Balance */}
                 <div style={{ textAlign: "right", flexShrink: 0, marginLeft: "10px" }}>
                   <div
                     style={{
