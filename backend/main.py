@@ -942,9 +942,11 @@ def get_customers_summary():
             dt_str = str(raw_dt)[:7] if raw_dt is not None else ""
 
             b = bal_map.setdefault(cid, {"OpeningBalance": Decimal("0"), "Milk": Decimal("0"), "VeenaPusa": Decimal("0")})
+            desc_low = str(rd.get("description") or rd.get("Description") or "").lower()
+            is_monthly_bill = ("milk bill for" in desc_low) or (cat == "Milk" and "reversal" not in desc_low and "old" not in desc_low and "due" not in desc_low)
             is_curr_unfinalized = (
                 etype == "DEBIT"
-                and cat in ("Milk", "VeenaPusa")
+                and is_monthly_bill
                 and dt_str == curr_month_prefix
                 and cid not in finalized_curr_custs
             )

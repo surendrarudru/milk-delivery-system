@@ -88,7 +88,7 @@ export default function CustomerLedger({ customer }) {
 
   const enriched = sortedRaw.map((item, idx) => {
     const desc = item.Description || item.description || "";
-    const cat = item.Category || item.category || "Milk";
+    const cat = item.Account || item.account || item.Category || item.category || "Milk";
     const dt = item.EntryDate || item.entry_date || item.TransactionDate || item.transaction_date || "";
     const id = item.LedgerID || item.ledger_id || item.EntryID || item.entry_id || idx;
 
@@ -133,9 +133,10 @@ export default function CustomerLedger({ customer }) {
     const descYm = mMatch ? `${mMatch[2]}-${mMatch[1].padStart(2, "0")}` : "";
     const targetYm = descYm || dtYm;
 
+    const isMonthlyMilkBill = /milk bill for/i.test(desc) || (cat === "Milk" && !/reversal|old|due|veena/i.test(desc));
     const isUnfinalizedCurrent =
       !isCredit &&
-      (cat === "Milk" || cat === "VeenaPusa") &&
+      isMonthlyMilkBill &&
       targetYm === currYm &&
       !finalizedMonths.has(currYm);
 
