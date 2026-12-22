@@ -24,7 +24,10 @@ export default function CustomerLedger(props) {
       const res = await fetch(`${base}/customers/${cid}/ledger`);
       if (res.ok) {
         const data = await res.json();
-        setEntries(Array.isArray(data.entries) ? data.entries : Array.isArray(data) ? data : []);
+        const list = Array.isArray(data)
+          ? data
+          : data.entries || data.ledger || data.transactions || data.items || data.records || Object.values(data).find((v) => Array.isArray(v)) || [];
+        setEntries(list);
         if (data.balances) setBalances(data.balances);
       }
     } catch (e) {
