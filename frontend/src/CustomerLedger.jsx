@@ -50,41 +50,66 @@ export default function CustomerLedger({ customer }) {
     return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   };
 
-  // Parse PascalCase & snake_case fields from backend response
-  const parsed = entries.map((item, idx) => {
-    const debitVal = Number(item.Debit ?? item.debit ?? 0);
-    const creditVal = Number(item.Credit ?? item.credit ?? 0);
-    const rawAmt = Number(item.Amount ?? item.amount ?? 0);
-    const rawType = String(item.EntryType || item.entry_type || "").toUpperCase();
+  // Sort oldest -> newest first so we can derive exact amount even if key name varies
+  const sortedRaw = [...entries].sort((a, b) => {
+    const da = String(a.EntryDate || a.entry_date || a.TransactionDate || a.transaction_date || "");
+    const db = String(b.EntryDate || b.entry_date || b.TransactionDate || b.transaction_date || "");
+    if (da !== db) return da.localeCompare(db);
+    return Number(a.LedgerID || a.ledger_id || a.EntryID || a.entry_id || 0) - Number(b.LedgerID || b.ledger_id || b.EntryID || b.entry_id || 0);
+  });
 
-    const isCredit = rawType === "CREDIT" || (creditVal > 0 && debitVal === 0);
-    const etype = isCredit ? "CREDIT" : "DEBIT";
-    const amt = isCredit ? (creditVal || rawAmt) : (debitVal || rawAmt);
-
+  let prevBal = 0;
+  const enriched = sortedRaw.map((item, idx) => {
+    const desc = item.Description || item.description || "";
     const cat = item.Category || item.category || "Milk";
-    const desc = item.Description || item.description || (isCredit ? "Payment Received" : `${cat} Bill`);
     const dt = item.EntryDate || item.entry_date || item.TransactionDate || item.transaction_date || "";
     const id = item.LedgerID || item.ledger_id || item.EntryID || item.entry_id || idx;
-    const backendRunning = item.RunningBalance ?? item.running_balance ?? item.Balance ?? item.balance;
 
-    return { id, etype, amt, cat, desc, dt, backendRunning };
-  });
+    // Extract any explicit debit/credit/amount field regardless of casing
+    let debitVal = 0;
+    let creditVal = 0;
+    let genericAmt = 0;
+    for (const [k, v] of Object.entries(item)) {
+      const lk = k.toLowerCase();
+      const num = Number(v);
+      if (!isNaN(num) && num !== 0) {
+        if (lk.includes("debit")) debitVal = Math.abs(num);
+        else if (lk.includes("credit")) creditVal = Math.abs(num);
+        else if (lk === "amount" || lk === "tx_amount" || lk === "transaction_amount") genericAmt = Math.abs(num);
+      }
+    }
 
-  // Sort oldest -> newest to verify running balance, then reverse for UPI newest-first display
-  const chrono = [...parsed].sort((a, b) => {
-    const da = String(a.dt);
-    const db = String(b.dt);
-    if (da !== db) return da.localeCompare(db);
-    return Number(a.id || 0) - Number(b.id || 0);
-  });
+    const backendRunningRaw = item.RunningBalance ?? item.running_balance ?? item.Balance ?? item.balance;
+    const hasBackendRunning = backendRunningRaw !== undefined && backendRunningRaw !== null && !isNaN(Number(backendRunningRaw));
+    const backendRunning = hasBackendRunning ? Number(backendRunningRaw) : null;
 
-  let running = 0;
-  const enriched = chrono.map((row) => {
-    if (row.etype === "DEBIT") running += row.amt;
-    else running -= row.amt;
+    const rawType = String(item.EntryType || item.entry_type || item.Type || item.type || "").toUpperCase();
+    const descLooksCredit = /payment|received|paid|advance/i.test(desc);
+    const balDropped = hasBackendRunning && backendRunning < prevBal;
+
+    const isCredit =
+      rawType === "CREDIT" ||
+      (creditVal > 0 && debitVal === 0) ||
+      (!rawType && creditVal === 0 && debitVal === 0 && (descLooksCredit || balDropped));
+
+    const etype = isCredit ? "CREDIT" : "DEBIT";
+
+    let amt = isCredit ? (creditVal || genericAmt) : (debitVal || genericAmt);
+    if (amt === 0 && hasBackendRunning) {
+      amt = Math.abs(backendRunning - prevBal);
+    }
+
+    const closingBal = hasBackendRunning ? backendRunning : (isCredit ? prevBal - amt : prevBal + amt);
+    prevBal = closingBal;
+
     return {
-      ...row,
-      closingBal: row.backendRunning !== undefined && row.backendRunning !== null ? Number(row.backendRunning) : running,
+      id,
+      etype,
+      amt,
+      cat,
+      desc: desc || (isCredit ? "Payment Received" : `${cat} Bill`),
+      dt,
+      closingBal,
     };
   });
 
