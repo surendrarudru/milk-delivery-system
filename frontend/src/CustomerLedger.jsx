@@ -1,10 +1,7 @@
 ﻿import React, { useState, useEffect } from "react";
 
-const API_BASE =
-  import.meta.env.VITE_API_URL ||
-  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-    ? "http://127.0.0.1:8000"
-    : "https://onrender.com");
+import { getApiBase } from "./utils/dairyShared";
+const API_BASE = getApiBase();
 
 export default function CustomerLedger({ customer }) {
   const cid = customer?.CustomerID || customer?.customer_id || customer?.id;
