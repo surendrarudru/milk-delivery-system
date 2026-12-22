@@ -48,8 +48,10 @@ export const safeStorage = {
 export function openWhatsAppMessage(phone, message) {
   const digits = String(phone || "").replace(/\D/g, "");
   const clean = digits.length === 10 ? "91" + digits : digits;
+  if (!clean) return false;
   const url = `https://wa.me{clean}?text=${encodeURIComponent(message || "")}`;
-  window.open(url, "_blank", "noopener,noreferrer");
+  const win = window.open(url, "_blank", "noopener,noreferrer");
+  return Boolean(win);
 }
 export function installAuthFetchInterceptor(onUnauthorized) {
   if (window.__milkAuthFetchInstalled) return;

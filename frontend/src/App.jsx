@@ -261,11 +261,11 @@ export default function App() {
                 <button className="hero-primary-btn" onClick={() => go('dailyDelivery')}>🚚 Start Daily Delivery</button>
               </div>
               <div className="kpi-grid">
-                <div className="kpi-card" onClick={() => go('customers')}><span className="kpi-label">Active Customers</span><strong className="kpi-value">{stats.total}</strong></div>
-                <div className="kpi-card" onClick={() => go('morningRoute')}><span className="kpi-label">Morning Route</span><strong className="kpi-value">{stats.morning}</strong></div>
-                <div className="kpi-card" onClick={() => go('eveningRoute')}><span className="kpi-label">Evening Route</span><strong className="kpi-value">{stats.evening}</strong></div>
+                <div className="kpi-card" role="button" tabIndex={0} onClick={() => go('customers')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (() => go('customers'))(); } }}><span className="kpi-label">Active Customers</span><strong className="kpi-value">{stats.total}</strong></div>
+                <div className="kpi-card" role="button" tabIndex={0} onClick={() => go('morningRoute')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (() => go('morningRoute'))(); } }}><span className="kpi-label">Morning Route</span><strong className="kpi-value">{stats.morning}</strong></div>
+                <div className="kpi-card" role="button" tabIndex={0} onClick={() => go('eveningRoute')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (() => go('eveningRoute'))(); } }}><span className="kpi-label">Evening Route</span><strong className="kpi-value">{stats.evening}</strong></div>
                 {role === 'Admin' && (
-                  <div className="kpi-card highlight" onClick={() => go('payments')}>
+                  <div className="kpi-card highlight" role="button" tabIndex={0} onClick={() => go('payments')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (() => go('payments'))(); } }}>
                     <span className="kpi-label">Outstanding ({stats.pendingCount} Customers)</span>
                     <strong className="kpi-value">₹{stats.due.toLocaleString('en-IN')}</strong>
                   </div>

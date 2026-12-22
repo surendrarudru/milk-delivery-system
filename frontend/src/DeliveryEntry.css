@@ -431,3 +431,10 @@
     font-size: 15px;
   }
 }
+
+@media (max-width: 768px) {
+  .sticky-actions, .mobile-sticky-bar {
+    bottom: 68px !important;
+    z-index: 950 !important;
+  }
+}
