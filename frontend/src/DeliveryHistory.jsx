@@ -102,8 +102,11 @@ export default function DeliveryHistory({ customer }) {
   const monthPaid = txs.filter(t => Number(t.CreditAmount || 0) > 0 && String(t.TransactionDate || '').startsWith(monthPrefix)).reduce((s, t) => s + Number(t.CreditAmount || 0), 0)
   const totalPaidAll = txs.filter(t => Number(t.CreditAmount || 0) > 0).reduce((s, t) => s + Number(t.CreditAmount || 0), 0)
   const ab = ledgerData?.AccountBalances || {}
-  const overallNet = Number(ab.OpeningBalance || 0) + Number(ab.Milk || 0) + Number(ab.VeenaPusa || 0)
-  const inferredPrev = Math.max(0, Math.round((overallNet - (milkAmt + vpAmt) + monthPaid) * 100) / 100)
+  const rawOverallNet = Number(ab.OpeningBalance || 0) + Number(ab.Milk || 0) + Number(ab.VeenaPusa || 0)
+  const isDraftBill = !bill || String(bill.BillStatus || '').toLowerCase() !== 'finalized'
+  const currentMonthUnfinalized = (isDraftBill && year === now.getFullYear() && month === (now.getMonth() + 1)) ? (milkAmt + vpAmt) : 0
+  const overallNet = Math.round((rawOverallNet - currentMonthUnfinalized) * 100) / 100
+  const inferredPrev = Math.max(0, Math.round((rawOverallNet - (milkAmt + vpAmt) + monthPaid) * 100) / 100)
   const prevDue = bill ? Math.max(Number(bill.PreviousOpeningBalance || 0) + Number(bill.PreviousMilkBalance || 0) + Number(bill.PreviousVeenaPusaBalance || 0), inferredPrev) : inferredPrev
   const monthNetDue = Math.max(0, Math.round((milkAmt + vpAmt + prevDue - monthPaid) * 100) / 100)
 
