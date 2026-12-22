@@ -910,50 +910,48 @@ def get_customers_summary():
             """)).fetchall()
 
             today_ist = datetime.now(IST).date()
-            curr_month_start = today_ist.replace(day=1)
+            curr_month_prefix = f"{today_ist.year:04d}-{today_ist.month:02d}"
 
-            fin_rows = conn.execute(text("""
-                SELECT customer_id FROM monthly_bills
-                WHERE bill_year = :y AND bill_month = :m AND LOWER(COALESCE(bill_status, '')) = 'finalized'
-            """), {"y": today_ist.year, "m": today_ist.month}).fetchall()
-            finalized_curr_custs = {r.customer_id for r in fin_rows}
+            finalized_curr_custs = set()
+            try:
+                mb_rows = conn.execute(text("SELECT * FROM monthly_bills")).fetchall()
+                for mr in mb_rows:
+                    md = dict(mr._mapping)
+                    yr = md.get("bill_year") or md.get("BillYear")
+                    mo = md.get("bill_month") or md.get("BillMonth")
+                    st = str(md.get("bill_status") or md.get("BillStatus") or "").strip().lower()
+                    cid_m = md.get("customer_id") or md.get("CustomerID")
+                    if yr == today_ist.year and mo == today_ist.month and st == "finalized" and cid_m:
+                        finalized_curr_custs.add(cid_m)
+            except Exception:
+                pass
 
-            # Detect actual date column in ledger_entries safely
-            cols = [r[0] for r in conn.execute(text("""
-                SELECT column_name FROM information_schema.columns WHERE table_name = 'ledger_entries'
-            """)).fetchall()]
-            date_col = "transaction_date" if "transaction_date" in cols else ("entry_date" if "entry_date" in cols else ("created_at" if "created_at" in cols else None))
-
-            if date_col:
-                led = conn.execute(text(f"""
-                    SELECT customer_id, category, entry_type, DATE({date_col}) AS dt, COALESCE(amount, 0) AS tot
-                    FROM ledger_entries
-                    GROUP BY customer_id, category, entry_type, DATE({date_col})
-                """)).fetchall()
-            else:
-                led = conn.execute(text("""
-                    SELECT customer_id, category, entry_type, NULL AS dt, COALESCE(amount, 0) AS tot
-                    FROM ledger_entries
-                    GROUP BY customer_id, category, entry_type
-                """)).fetchall()
+            led_rows = conn.execute(text("SELECT * FROM ledger_entries")).fetchall()
 
         bal_map = {}
         running_map = {}
-        for r in led:
-            cid = r.customer_id
+        for r in led_rows:
+            rd = dict(r._mapping)
+            cid = rd.get("customer_id") or rd.get("CustomerID")
+            if not cid:
+                continue
+            cat = rd.get("category") or rd.get("Category") or "Milk"
+            etype = str(rd.get("entry_type") or rd.get("EntryType") or "").upper()
+            val = Decimal(str(rd.get("amount") or rd.get("Amount") or 0))
+            raw_dt = rd.get("transaction_date") or rd.get("entry_date") or rd.get("EntryDate") or rd.get("created_at")
+            dt_str = str(raw_dt)[:7] if raw_dt is not None else ""
+
             b = bal_map.setdefault(cid, {"OpeningBalance": Decimal("0"), "Milk": Decimal("0"), "VeenaPusa": Decimal("0")})
-            val = Decimal(str(r.tot or 0))
             is_curr_unfinalized = (
-                r.entry_type == "DEBIT"
-                and r.category in ("Milk", "VeenaPusa")
-                and r.dt is not None
-                and str(r.dt)[:10] >= curr_month_start.isoformat()
+                etype == "DEBIT"
+                and cat in ("Milk", "VeenaPusa")
+                and dt_str == curr_month_prefix
                 and cid not in finalized_curr_custs
             )
             if is_curr_unfinalized:
                 running_map[cid] = running_map.get(cid, Decimal("0")) + val
             else:
-                b[r.category] = b.get(r.category, Decimal("0")) + (val if r.entry_type == "DEBIT" else -val)
+                b[cat] = b.get(cat, Decimal("0")) + (val if etype == "DEBIT" else -val)
 
         out = []
         for c in custs:
