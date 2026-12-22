@@ -742,7 +742,6 @@ def _sync_bill_to_ledger(conn, bill_id: int, customer_id: int, year: int, month:
             conn.execute(text("DELETE FROM ledger_entries WHERE ledger_id = :lid"), {"lid": existing_led.ledger_id})
 
 def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
-    _fix_vp_categories(conn)
     sd = date(year, month, 1)
     ed = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
     dt = conn.execute(text("""
@@ -755,7 +754,7 @@ def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
         SELECT COALESCE(SUM(amount), 0) AS addon_va
         FROM ledger_entries
         WHERE customer_id = :cid
-          AND LOWER(REPLACE(COALESCE(category, ''), ' ', '')) = 'veenapusa'
+          AND (LOWER(REPLACE(COALESCE(category, ''), ' ', '')) = 'veenapusa' OR LOWER(COALESCE(description, '')) LIKE '%veena pusa%')
           AND UPPER(COALESCE(entry_type, '')) = 'DEBIT'
           AND LOWER(COALESCE(description, '')) NOT LIKE '%bill for%'
           AND entry_date >= :sd AND entry_date < :ed
@@ -905,21 +904,9 @@ async def notify_undelivered_deliveries(payload: dict):
 
 
 @app.get("/customers-summary")
-def _fix_vp_categories(conn):
-    try:
-        conn.execute(text("""
-            UPDATE ledger_entries
-            SET category = 'VeenaPusa'
-            WHERE (LOWER(COALESCE(description, '')) LIKE '%veena pusa%' OR LOWER(COALESCE(description, '')) LIKE '%veenapusa%')
-              AND category <> 'VeenaPusa'
-        """))
-    except Exception:
-        pass
-
 def get_customers_summary():
     try:
-        with engine.begin() as conn:
-            _fix_vp_categories(conn)
+        with engine.connect() as conn:
             custs = conn.execute(text("""
                 SELECT customer_id AS "CustomerID", customer_code AS "CustomerCode",
                        customer_name AS "CustomerName", reference_name AS "ReferenceName",
@@ -977,7 +964,7 @@ def get_customers_summary():
 
             is_draft_ref = (ref_id is not None and int(ref_id) in draft_bill_ids and "milk bill" in desc_low)
             is_curr_milk_desc = (curr_mm_yyyy in desc_low or curr_m_yyyy in desc_low) and ("milk bill" in desc_low)
-            is_curr_vp_addon = (cat.replace(" ", "").lower() == "veenapusa" and "bill for" not in desc_low and dt_str == curr_month_prefix)
+            is_curr_vp_addon = ((cat.replace(" ", "").lower() == "veenapusa" or "veena pusa" in desc_low) and "bill for" not in desc_low and dt_str == curr_month_prefix)
             is_curr_unfinalized = (
                 etype == "DEBIT"
                 and cid not in finalized_curr_custs

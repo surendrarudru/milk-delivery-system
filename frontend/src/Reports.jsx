@@ -58,26 +58,54 @@ export default function Reports() {
 
   useEffect(() => { loadReports() }, [year, month])
 
+  const isCurrentUnfinalizedMonth = useMemo(() => {
+    const d = new Date()
+    const isCur = (year === d.getFullYear() && month === (d.getMonth() + 1))
+    if (!isCur) return false
+    return !monthlyRows.some(r => String(r.BillStatus || '').toLowerCase() === 'finalized')
+  }, [year, month, monthlyRows])
+
   const mergedRows = useMemo(() => {
     const custMap = {}
     customers.forEach(c => { custMap[c.CustomerID] = c })
-    return monthlyRows.map(r => {
-      const c = custMap[r.CustomerID] || {}
-      const b = r.BillObj
-      const ab = c.AccountBalances || {}
-      const monthBill = Number(r.MonthTotal || 0)
-      const oldDue = b ? Number(b.PreviousOpeningBalance || 0) : Number(ab.OpeningBalance || 0)
-      const netBal = b
-        ? Number(b.TotalAmountDue ?? (oldDue + monthBill))
-        : (Number(ab.OpeningBalance || 0) + Number(ab.Milk || 0) + Number(ab.VeenaPusa || 0))
-      const paidApprox = Math.max(0, Math.round((oldDue + monthBill - netBal) * 100) / 100)
-      return {
-        ...r, CustomerCode: r.CustomerCode || c.CustomerCode || '',
-        OldDue: oldDue, MonthBill: monthBill, PaidAmt: paidApprox,
-        NetDue: c.CustomerID ? Math.round((Number(c.TotalDue || 0) - Number(c.TotalAdvance || 0)) * 100) / 100 : Math.round(netBal * 100) / 100, FullCust: c.CustomerID ? c : r
+    const mMap = {}
+    monthlyRows.forEach(r => { mMap[r.CustomerID] = r })
+    const allIds = Array.from(new Set([...customers.map(c => c.CustomerID), ...monthlyRows.map(r => r.CustomerID)]))
+
+    return allIds.map(cid => {
+      const c = custMap[cid] || {}
+      const r = mMap[cid] || {}
+      const milkQty = Number(r.MilkQuantity ?? r.TotalLitres ?? 0)
+      const monthBill = Number(r.MilkTotal ?? 0) + Number(r.VeenaPusaTotal ?? 0) || Number(r.CurrentMonthBill ?? 0)
+      const oldDue = Number(r.PreviousDue ?? 0)
+      const paidAmt = Number(r.AmountPaid ?? 0)
+
+      // Business Logic:
+      // 1) For current unfinalized month: Net Balance = finalized due from Customer Card (TotalDue - TotalAdvance), excluding current running draft bill.
+      // 2) For finalized past months: Net Balance = Old Due + Month Bill - Paid.
+      let netDue = 0
+      if (isCurrentUnfinalizedMonth && c.CustomerID) {
+        netDue = Number(c.TotalDue || 0) - Number(c.TotalAdvance || 0)
+      } else {
+        netDue = oldDue + monthBill - paidAmt
       }
-    })
-  }, [customers, monthlyRows])
+      netDue = Math.round(netDue * 100) / 100
+      if (Math.abs(netDue) < 0.01) netDue = 0
+
+      return {
+        ...r,
+        CustomerID: cid,
+        CustomerCode: r.CustomerCode || c.CustomerCode || '',
+        CustomerName: r.CustomerName || c.CustomerName || '',
+        MilkQuantity: milkQty,
+        MonthBill: Math.round(monthBill * 100) / 100,
+        OldDue: Math.round(oldDue * 100) / 100,
+        PaidAmt: Math.round(paidAmt * 100) / 100,
+        NetDue: netDue,
+        FullCust: c.CustomerID ? c : r
+      }
+    }).sort((a, b) => String(a.CustomerCode).localeCompare(String(b.CustomerCode)))
+  }, [customers, monthlyRows, isCurrentUnfinalizedMonth])
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -92,9 +120,11 @@ export default function Reports() {
   }, [mergedRows, search, dueFilter])
 
   const totals = useMemo(() => filteredRows.reduce((acc, r) => {
-    acc.litres += Number(r.MilkQuantity || 0); acc.monthBill += r.MonthBill
-    acc.oldDue += r.OldDue; acc.paid += r.PaidAmt
-    if (r.NetDue > 0) acc.netDue += r.NetDue
+    acc.litres += Number(r.MilkQuantity || 0)
+    acc.monthBill += r.MonthBill
+    acc.oldDue += r.OldDue
+    acc.paid += r.PaidAmt
+    if (r.NetDue > 0.01) acc.netDue += r.NetDue
     return acc
   }, { litres: 0, monthBill: 0, oldDue: 0, paid: 0, netDue: 0 }), [filteredRows])
 
