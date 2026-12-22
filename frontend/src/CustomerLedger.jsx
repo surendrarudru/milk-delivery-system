@@ -1,7 +1,5 @@
 ﻿import React, { useState, useEffect } from "react";
-
 import { API_URL } from "./utils/dairyShared";
-const API_BASE = API_URL;
 
 export default function CustomerLedger({ customer }) {
   const cid = customer?.CustomerID || customer?.customer_id || customer?.id;
@@ -23,14 +21,16 @@ export default function CustomerLedger({ customer }) {
     setLoading(true);
     setErrMsg("");
     try {
-      const res = await fetch(`${API_BASE}/customers/${cid}/ledger`);
+      const res = await fetch(`${API_URL}/customers/${cid}/ledger`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const list = Array.isArray(data)
         ? data
         : data.transactions || data.entries || data.ledger || data.items || Object.values(data).find(Array.isArray) || [];
       setEntries(list);
-      if (data.balances) setBalances(data.balances);
+      if (data.balances || data.AccountBalances) {
+        setBalances(data.balances || data.AccountBalances);
+      }
     } catch (e) {
       console.error("Ledger load error:", e);
       setErrMsg("Could not load ledger entries. Please tap Refresh.");
@@ -50,33 +50,41 @@ export default function CustomerLedger({ customer }) {
     return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   };
 
-  // Sort chronologically by entry_date & ledger_id, compute running balance, then reverse for UPI-style newest-first feed
-  const chrono = [...entries].sort((a, b) => {
-    const da = String(a.entry_date || a.EntryDate || "");
-    const db = String(b.entry_date || b.EntryDate || "");
+  // Parse PascalCase & snake_case fields from backend response
+  const parsed = entries.map((item, idx) => {
+    const debitVal = Number(item.Debit ?? item.debit ?? 0);
+    const creditVal = Number(item.Credit ?? item.credit ?? 0);
+    const rawAmt = Number(item.Amount ?? item.amount ?? 0);
+    const rawType = String(item.EntryType || item.entry_type || "").toUpperCase();
+
+    const isCredit = rawType === "CREDIT" || (creditVal > 0 && debitVal === 0);
+    const etype = isCredit ? "CREDIT" : "DEBIT";
+    const amt = isCredit ? (creditVal || rawAmt) : (debitVal || rawAmt);
+
+    const cat = item.Category || item.category || "Milk";
+    const desc = item.Description || item.description || (isCredit ? "Payment Received" : `${cat} Bill`);
+    const dt = item.EntryDate || item.entry_date || item.TransactionDate || item.transaction_date || "";
+    const id = item.LedgerID || item.ledger_id || item.EntryID || item.entry_id || idx;
+    const backendRunning = item.RunningBalance ?? item.running_balance ?? item.Balance ?? item.balance;
+
+    return { id, etype, amt, cat, desc, dt, backendRunning };
+  });
+
+  // Sort oldest -> newest to verify running balance, then reverse for UPI newest-first display
+  const chrono = [...parsed].sort((a, b) => {
+    const da = String(a.dt);
+    const db = String(b.dt);
     if (da !== db) return da.localeCompare(db);
-    return (a.ledger_id || a.EntryID || 0) - (b.ledger_id || b.EntryID || 0);
+    return Number(a.id || 0) - Number(b.id || 0);
   });
 
   let running = 0;
-  const enriched = chrono.map((item) => {
-    const etype = String(item.entry_type || item.EntryType || "").toUpperCase();
-    const amt = Number(item.amount ?? item.Amount ?? item.debit ?? item.credit ?? 0);
-    const cat = item.category || item.Category || "Milk";
-    const desc = item.description || item.Description || (etype === "CREDIT" ? "Payment Received" : `${cat} Bill`);
-    const dt = item.entry_date || item.EntryDate;
-
-    if (etype === "DEBIT") running += amt;
-    else running -= amt;
-
+  const enriched = chrono.map((row) => {
+    if (row.etype === "DEBIT") running += row.amt;
+    else running -= row.amt;
     return {
-      id: item.ledger_id || item.EntryID,
-      etype,
-      amt,
-      cat,
-      desc,
-      dt,
-      closingBal: item.running_balance !== undefined ? Number(item.running_balance) : running,
+      ...row,
+      closingBal: row.backendRunning !== undefined && row.backendRunning !== null ? Number(row.backendRunning) : running,
     };
   });
 
@@ -88,6 +96,9 @@ export default function CustomerLedger({ customer }) {
   const netBalance = enriched.length > 0
     ? enriched[enriched.length - 1].closingBal
     : (Number(balances.OpeningBalance || 0) + Number(balances.Milk || 0) + Number(balances.VeenaPusa || 0));
+
+  const creditCount = enriched.filter((r) => r.etype === "CREDIT").length;
+  const debitCount = enriched.filter((r) => r.etype === "DEBIT").length;
 
   return (
     <div style={{ fontFamily: "inherit", color: "#0f172a" }}>
@@ -141,8 +152,8 @@ export default function CustomerLedger({ customer }) {
         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
           {[
             { key: "ALL", label: `All (${enriched.length})` },
-            { key: "CREDIT", label: "Payments Received" },
-            { key: "DEBIT", label: "Bills Added" },
+            { key: "CREDIT", label: `Payments Received (${creditCount})` },
+            { key: "DEBIT", label: `Bills Added (${debitCount})` },
           ].map((tab) => (
             <button
               key={tab.key}
@@ -231,8 +242,8 @@ export default function CustomerLedger({ customer }) {
                       {tx.desc}
                     </div>
                     <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px", display: "flex", gap: "6px", alignItems: "center" }}>
-                      <span>{formatDate(tx.dt)}</span>
-                      <span>•</span>
+                      {tx.dt && <span>{formatDate(tx.dt)}</span>}
+                      {tx.dt && <span>•</span>}
                       <span
                         style={{
                           background: "#f1f5f9",
