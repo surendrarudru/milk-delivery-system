@@ -798,7 +798,7 @@ function CustomerMaster() {
 
     return {
       label: bill?.BillStatus === 'Finalized' ? 'CARRIED FORWARD' : 'GENERATED',
-      remDue: billAmt,
+      remDue: Math.min(billAmt, custOverallDue),
       style: { background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', fontWeight: 700 }
     }
   }

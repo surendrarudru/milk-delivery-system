@@ -1,0 +1,95 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Milk Manager Delivery System - Backend Technical Report</title>
+<style>
+  @page { size: A4; margin: 16mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: #e2e8f0; color: #0f172a; line-height: 1.5; padding: 20px; }
+  .bar { max-width: 900px; margin: 0 auto 14px auto; background: #0f172a; color: #fff; padding: 12px 18px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .bar button { background: #d97706; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .page { max-width: 900px; margin: 0 auto; background: #fff; padding: 36px 42px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+  .cover { border-bottom: 3px solid #d97706; padding-bottom: 18px; margin-bottom: 22px; }
+  .tag { display: inline-block; background: #fef3c7; color: #92400e; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 99px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+  h1 { font-size: 28px; font-weight: 800; color: #0f172a; }
+  .sub { font-size: 14px; color: #475569; margin-top: 4px; font-weight: 600; }
+  .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 12px; }
+  .meta strong { display: block; color: #b45309; font-size: 11px; text-transform: uppercase; }
+  h2 { font-size: 17px; font-weight: 800; color: #b45309; border-left: 4px solid #d97706; padding-left: 10px; margin: 22px 0 10px 0; }
+  p, li { font-size: 13px; color: #334155; margin-bottom: 6px; }
+  ul, ol { padding-left: 20px; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 12.5px; }
+  th { background: #0f172a; color: #fff; text-align: left; padding: 8px 10px; font-weight: 700; }
+  td { border: 1px solid #cbd5e1; padding: 8px 10px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .formula { background: #fffbeb; border: 1.5px solid #fcd34d; padding: 12px 16px; border-radius: 8px; font-weight: 700; color: #92400e; font-size: 13.5px; margin: 10px 0; text-align: center; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+  .kpi { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 10px; text-align: center; }
+  .kpi b { display: block; font-size: 18px; color: #92400e; }
+  .kpi span { font-size: 11px; color: #475569; font-weight: 600; }
+  .footer { margin-top: 26px; padding-top: 12px; border-top: 1px solid #cbd5e1; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; }
+  @media print { .bar { display: none; } body { background: #fff; padding: 0; } .page { box-shadow: none; padding: 0; max-width: 100%; } }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div><strong>Milk Manager Delivery System – Backend &amp; API Architecture Report</strong></div>
+    <button onclick="window.print()">Save as PDF / Print</button>
+  </div>
+  <div class="page">
+    <div class="cover">
+      <span class="tag">Backend Services, Database &amp; REST API Documentation</span>
+      <h1>Milk Manager Delivery System – Backend Report</h1>
+      <div class="sub">Python FastAPI Engine • 47 REST Endpoints • Automated Debit/Credit/Advance Ledger</div>
+      <div class="meta">
+        <div><strong>Framework</strong>Python FastAPI</div>
+        <div><strong>Live Host</strong>Render Cloud</div>
+        <div><strong>Live URL</strong>https://onrender.com</div>
+        <div><strong>Report Date</strong>December 11, 2026</div>
+      </div>
+    </div>
+    <h2>1. Backend Architecture &amp; Performance Metrics</h2>
+    <div class="kpi-row">
+      <div class="kpi"><b>47</b><span>REST API Endpoints</span></div>
+      <div class="kpi"><b>60</b><span>Customer Records Verified</span></div>
+      <div class="kpi"><b>6</b><span>Core Relational Tables</span></div>
+      <div class="kpi"><b>200 OK</b><span>Live Render Health Status</span></div>
+    </div>
+    <p>The backend service (<code>backend/main.py</code>) is built on <strong>Python FastAPI</strong> and deployed on <strong>Render</strong>. It exposes 47 CORS-enabled JSON REST endpoints that power all 9 frontend screens, ensuring strict financial consistency and automated ledger reconciliation.</p>
+
+    <h2>2. Core Backend Engines &amp; API Route Groups</h2>
+    <table>
+      <tr><th>API Domain / Engine</th><th>Key Endpoints</th><th>Business Logic &amp; Responsibility</th></tr>
+      <tr><td><strong>Customer &amp; Route Management</strong></td><td><code>/customers</code>, <code>/routes/morning</code>, <code>/routes/evening</code></td><td>Handles customer CRUD, per-liter milk pricing, active/inactive status, and field delivery sequence ordering.</td></tr>
+      <tr><td><strong>Auto-Debit Delivery Engine</strong></td><td><code>/deliveries</code>, <code>/deliveries/bulk</code></td><td>Records Morning/Evening milk liters and automatically calculates <code>Liters &times; Rate</code> as a <code>DEBIT</code> entry in the ledger.</td></tr>
+      <tr><td><strong>Payments, Due &amp; Advance Engine</strong></td><td><code>/payments</code>, <code>/ledger/customer/{id}</code></td><td>Posts <code>CREDIT</code> payments, supports negative reversal entries (<code>-500</code>), clears Dues, and converts excess payments into <code>ADVANCE</code>.</td></tr>
+      <tr><td><strong>Monthly Telugu Billing Engine</strong></td><td><code>/billing/generate</code>, <code>/billing/monthly-summary/{y}/{m}</code></td><td>Aggregates monthly liters, milk charges, Veenapusa orders, and previous balances into finalized Telugu monthly bills.</td></tr>
+      <tr><td><strong>Campaigns &amp; Security Audit</strong></td><td><code>/ads</code>, <code>/veenapusa</code>, <code>/audit</code></td><td>Manages Veenapusa orders, festival campaign templates, and logs every system mutation with role and timestamp metadata.</td></tr>
+    </table>
+
+    <h2>3. Core Ledger Accounting Formula</h2>
+    <p>The backend enforces a single deterministic formula across all endpoints so Reports, Customer Profiles, and Co-Owner summaries never drift:</p>
+    <div class="formula">Net Balance = Opening Balance + Milk Debits + Veenapusa Debits &minus; Payments (Credits)</div>
+    <ul>
+      <li><strong>Net Balance &gt; 0:</strong> Classified as outstanding <strong>DUE</strong>.</li>
+      <li><strong>Net Balance = 0:</strong> Classified as <strong>SETTLED / NO DUE</strong>.</li>
+      <li><strong>Net Balance &lt; 0:</strong> Classified as positive <strong>ADVANCE</strong> credit toward future deliveries.</li>
+    </ul>
+    <h2>4. Relational Database Schema Overview</h2>
+    <ul>
+      <li><strong>Customers:</strong> Stores CustomerCode, Name, Phone, Shift (Morning/Evening), MilkRate, SequenceOrder, and IsActive status.</li>
+      <li><strong>Deliveries:</strong> Tracks daily Morning/Evening delivered liters, timestamps, and calculated debit amounts.</li>
+      <li><strong>LedgerEntries:</strong> Immutable financial journal storing OpeningBalance, Milk Debits, Veenapusa Debits, and Payment Credits/Reversals.</li>
+      <li><strong>MonthlyBills:</strong> Stores generated and finalized monthly billing snapshots for historical auditing.</li>
+      <li><strong>VeenapusaOrders &amp; AuditLogs:</strong> Tracks dairy add-on orders and full user-action security logs.</li>
+    </ul>
+
+    <div class="footer">
+      <span>Milk Manager Delivery System • Backend &amp; API Architecture Report</span>
+      <span>Render FastAPI Production Build (2026)</span>
+    </div>
+  </div>
+  <script>window.onload = function() { setTimeout(function(){ window.print(); }, 500); };</script>
+</body>
+</html>

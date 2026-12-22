@@ -1,0 +1,130 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Milk Manager System - Existing System Architecture</title>
+<script src="https://cloudflare.com"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: #e2e8f0; display: flex; flex-direction: column; align-items: center; padding: 18px; color: #0f172a; }
+  .toolbar { width: 1440px; max-width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; background: #0f172a; color: #fff; padding: 12px 20px; border-radius: 12px; }
+  .toolbar button { background: #10b981; color: #fff; border: none; padding: 9px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13.5px; margin-left: 10px; }
+  .toolbar button.pdf { background: #3b82f6; }
+  #canvas-16-9 { width: 1440px; height: 810px; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 18px; box-shadow: 0 20px 50px rgba(15,23,42,0.16); padding: 26px 32px; display: flex; flex-direction: column; justify-content: space-between; border: 2px solid #cbd5e1; }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #cbd5e1; padding-bottom: 12px; }
+  .header h1 { font-size: 25px; font-weight: 800; color: #0f172a; }
+  .header p { font-size: 13px; color: #475569; font-weight: 600; margin-top: 2px; }
+  .badges span { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 700; margin-left: 8px; }
+  .layers { display: grid; grid-template-columns: 210px 38px 360px 38px 360px 38px 290px; align-items: stretch; height: 645px; margin-top: 10px; }
+  .layer { border-radius: 14px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; border: 1.5px solid; }
+  .layer-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; padding-bottom: 8px; border-bottom: 1.5px solid rgba(0,0,0,0.08); margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .l-users { background: #eff6ff; border-color: #93c5fd; } .l-users .layer-title { color: #1d4ed8; }
+  .l-front { background: #ecfdf5; border-color: #6ee7b7; } .l-front .layer-title { color: #047857; }
+  .l-back { background: #fffbeb; border-color: #fcd34d; } .l-back .layer-title { color: #b45309; }
+  .l-data { background: #f5f3ff; border-color: #c4b5fd; } .l-data .layer-title { color: #6d28d9; }
+  .box { background: #ffffff; border-radius: 10px; padding: 10px 12px; box-shadow: 0 2px 6px rgba(15,23,42,0.05); border: 1px solid rgba(15,23,42,0.08); }
+  .box h3 { font-size: 13px; font-weight: 800; color: #0f172a; margin-bottom: 3px; }
+  .box p { font-size: 11px; color: #475569; line-height: 1.38; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .arrow-col { display: flex; flex-direction: column; justify-content: space-around; align-items: center; text-align: center; }
+  .arrow-item span { font-size: 20px; color: #0f766e; display: block; line-height: 1; }
+  .arrow-item small { font-size: 9.5px; color: #475569; font-weight: 700; }
+  .footer { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: #475569; border-top: 1.5px solid #cbd5e1; padding-top: 8px; font-weight: 600; }
+  .legend { display: flex; gap: 16px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+  @media print { .toolbar { display: none; } body { background: #fff; padding: 0; } #canvas-16-9 { box-shadow: none; border: none; } }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <div><strong>Milk Manager System – Existing Architecture (16:9 HD)</strong> &nbsp;|&nbsp; Ready for PNG / PDF Export</div>
+    <div>
+      <button onclick="downloadPNG()">Download PNG (High-Res)</button>
+      <button class="pdf" onclick="window.print()">Save / Print PDF</button>
+    </div>
+  </div>
+  <div id="canvas-16-9">
+    <div class="header">
+      <div>
+        <h1>Milk Manager System – Existing System Architecture</h1>
+        <p>End-to-End Production Architecture • React (Vercel) + FastAPI (Render) + Relational Ledger &amp; WhatsApp Integration</p>
+      </div>
+      <div class="badges">
+        <span style="background:#dbeafe;color:#1e40af;">Role-Based Access</span>
+        <span style="background:#d1fae5;color:#065f46;">Vercel Frontend</span>
+        <span style="background:#fef3c7;color:#92400e;">47 REST APIs</span>
+        <span style="background:#ede9fe;color:#5b21b6;">Real-Time Ledger</span>
+      </div>
+    </div>
+    <div class="layers">
+      <div class="layer l-users">
+        <div class="layer-title"><span>1. Users &amp; Roles</span></div>
+        <div class="box" style="border-left:4px solid #2563eb;"><h3>Admin User</h3><p>Full operational control across customers, routes, daily milk entries, billing, payments, ads &amp; audit logs.</p></div>
+        <div class="box" style="border-left:4px solid #0ea5e9;"><h3>Co-Owner User</h3><p><strong>Co-Owner Telugu View:</strong> Live today's Morning/Evening milk totals, payments received &amp; Only Due list.</p></div>
+        <div class="box" style="border-left:4px solid #10b981;"><h3>End Customers</h3><p>Receive Telugu delivery alerts, monthly bill cards &amp; Veenapusa festival offers on WhatsApp.</p></div>
+      </div>
+      <div class="arrow-col">
+        <div class="arrow-item"><span>&#8644;</span><small>HTTPS<br>UI</small></div>
+        <div class="arrow-item"><span>&#8644;</span><small>Telugu<br>View</small></div>
+        <div class="arrow-item"><span>&#8592;</span><small>Alerts<br>&amp; Bills</small></div>
+      </div>
+      <div class="layer l-front">
+        <div class="layer-title"><span>2. Frontend (React • Vercel)</span><span>9 Screens</span></div>
+        <div class="box"><h3>Dashboard &amp; Co-Owner Telugu View</h3><p>Bento Grid KPIs: Active Customers (54), Morning/Evening Routes, Total Outstanding (₹94,390) &amp; Skeleton Loaders.</p></div>
+        <div class="grid-2">
+          <div class="box"><h3>Customer Master</h3><p>CRUD, Shift (Morning/Eve), Active/Inactive, DUE / NO DUE &amp; Ledger Profile.</p></div>
+          <div class="box"><h3>Morning &amp; Eve Routes</h3><p>Route sequence (#1, #2...), Call (tel:) &amp; Telugu Alert (wa.me).</p></div>
+          <div class="box"><h3>Daily Delivery</h3><p>Liters (+/-), Delivered status, auto-triggers Debit entry.</p></div>
+          <div class="box"><h3>Monthly Bills</h3><p>Telugu calendar bill generator, Finalize &amp; WhatsApp bill card.</p></div>
+          <div class="box"><h3>Payments</h3><p>Credit receipts, negative reversal (-500), auto Due &amp; Advance sync.</p></div>
+          <div class="box"><h3>Reports &amp; Audit Log</h3><p>Customer monthly summary (Liters, Milk, Veenapusa, Paid, Due) + Audit trail.</p></div>
+        </div>
+        <div class="box"><h3>Veenapusa Ads &amp; Festival Wishes</h3><p>Auto Smart, Festival Wish Only, Advance Ad, Fresh Batch &amp; 20% Off Telugu campaigns + poster upload.</p></div>
+      </div>
+      <div class="arrow-col">
+        <div class="arrow-item"><span>&#8644;</span><small>REST<br>JSON</small></div>
+        <div class="arrow-item"><span>&#8594;</span><small>Debit<br>Sync</small></div>
+        <div class="arrow-item"><span>&#8594;</span><small>Credit<br>Sync</small></div>
+      </div>
+      <div class="layer l-back">
+        <div class="layer-title"><span>3. Backend (FastAPI • Render)</span><span>47 APIs</span></div>
+        <div class="box"><h3>FastAPI REST Gateway (main.py)</h3><p>CORS-enabled HTTPS endpoints serving /customers, /deliveries, /billing, /ledger, /ads &amp; /audit.</p></div>
+        <div class="box" style="border-left:4px solid #dc2626;"><h3>Auto-Debit Engine (Milk &amp; Veenapusa)</h3><p>Calculates Liters x Customer Rate on delivery &amp; adds Veenapusa orders as DEBIT entries.</p></div>
+        <div class="box" style="border-left:4px solid #16a34a;"><h3>Payments, Due &amp; Advance Engine</h3><p>Formula: Opening + Milk + Veenapusa - Payments = NetBalance (&gt;0 DUE, &lt;0 ADVANCE, 0 PAID).</p></div>
+        <div class="box"><h3>Telugu Billing &amp; Campaign Formatter</h3><p>Aggregates monthly liters, generates Telugu calendar bills &amp; dynamic festival greetings.</p></div>
+        <div class="box"><h3>Security &amp; Timestamp Audit Logger</h3><p>Logs every create, update, payment &amp; bill finalization with user role &amp; timestamp.</p></div>
+      </div>
+      <div class="arrow-col">
+        <div class="arrow-item"><span>&#8644;</span><small>SQL<br>ORM</small></div>
+        <div class="arrow-item"><span>&#8594;</span><small>wa.me<br>Link</small></div>
+        <div class="arrow-item"><span>&#8594;</span><small>tel:<br>Call</small></div>
+      </div>
+      <div class="layer l-data">
+        <div class="layer-title"><span>4. Data &amp; Integrations</span></div>
+        <div class="box" style="border-left:4px solid #7c3aed;"><h3>Relational SQL Database</h3><p><strong>Core Tables:</strong><br>• Customers (Rates, Shift, Status)<br>• Deliveries (Daily Morning/Eve)<br>• LedgerEntries (Debit/Credit/Adv)<br>• MonthlyBills &amp; VeenapusaOrders<br>• AuditLogs (Action &amp; Timestamp)</p></div>
+        <div class="box" style="border-left:4px solid #16a34a;"><h3>WhatsApp Integration (wa.me)</h3><p>One-tap Telugu route alerts, monthly bill sharing &amp; Veenapusa festival campaigns.</p></div>
+        <div class="box" style="border-left:4px solid #0284c7;"><h3>Phone Dialer (tel:)</h3><p>Direct one-tap customer voice calls from Morning/Evening Routes &amp; Daily Delivery cards.</p></div>
+      </div>
+    </div>
+    <div class="footer">
+      <div class="legend">
+        <span><i class="dot" style="background:#2563eb;"></i>Users &amp; Roles</span>
+        <span><i class="dot" style="background:#059669;"></i>Frontend (Vercel React)</span>
+        <span><i class="dot" style="background:#d97706;"></i>Backend Logic (Render FastAPI)</span>
+        <span><i class="dot" style="background:#7c3aed;"></i>Database &amp; External APIs</span>
+      </div>
+      <div>Verified Existing System Architecture • Milk Manager Delivery System</div>
+    </div>
+  </div>
+  <script>
+    function downloadPNG() {
+      html2canvas(document.getElementById('canvas-16-9'), { scale: 2 }).then(function(canvas) {
+        var a = document.createElement('a');
+        a.download = 'Milk_Manager_Existing_System_Architecture.png';
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      });
+    }
+  </script>
+</body>
+</html>

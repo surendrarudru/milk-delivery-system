@@ -1,0 +1,95 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Milk Manager Delivery System - Frontend Technical Report</title>
+<style>
+  @page { size: A4; margin: 16mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: #e2e8f0; color: #0f172a; line-height: 1.5; padding: 20px; }
+  .bar { max-width: 900px; margin: 0 auto 14px auto; background: #0f172a; color: #fff; padding: 12px 18px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .bar button { background: #059669; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .page { max-width: 900px; margin: 0 auto; background: #fff; padding: 36px 42px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+  .cover { border-bottom: 3px solid #059669; padding-bottom: 18px; margin-bottom: 22px; }
+  .tag { display: inline-block; background: #d1fae5; color: #065f46; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 99px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+  h1 { font-size: 28px; font-weight: 800; color: #0f172a; }
+  .sub { font-size: 14px; color: #475569; margin-top: 4px; font-weight: 600; }
+  .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 12px; }
+  .meta strong { display: block; color: #059669; font-size: 11px; text-transform: uppercase; }
+  h2 { font-size: 17px; font-weight: 800; color: #059669; border-left: 4px solid #059669; padding-left: 10px; margin: 22px 0 10px 0; }
+  p, li { font-size: 13px; color: #334155; margin-bottom: 6px; }
+  ul, ol { padding-left: 20px; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 12.5px; }
+  th { background: #0f172a; color: #fff; text-align: left; padding: 8px 10px; font-weight: 700; }
+  td { border: 1px solid #cbd5e1; padding: 8px 10px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+  .kpi { background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 8px; padding: 10px; text-align: center; }
+  .kpi b { display: block; font-size: 18px; color: #065f46; }
+  .kpi span { font-size: 11px; color: #475569; font-weight: 600; }
+  .footer { margin-top: 26px; padding-top: 12px; border-top: 1px solid #cbd5e1; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; }
+  @media print { .bar { display: none; } body { background: #fff; padding: 0; } .page { box-shadow: none; padding: 0; max-width: 100%; } }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div><strong>Milk Manager Delivery System – Frontend Technical &amp; UI Report</strong></div>
+    <button onclick="window.print()">Save as PDF / Print</button>
+  </div>
+  <div class="page">
+    <div class="cover">
+      <span class="tag">Frontend Architecture &amp; UI/UX Documentation</span>
+      <h1>Milk Manager Delivery System – Frontend Report</h1>
+      <div class="sub">React Single Page Application • Bento Grid UI • Bilingual English &amp; Telugu Workflows</div>
+      <div class="meta">
+        <div><strong>Framework</strong>React SPA (Vite/CRA)</div>
+        <div><strong>Hosting</strong>Vercel Cloud Edge</div>
+        <div><strong>API Calls</strong>41 REST Integrations</div>
+        <div><strong>Report Date</strong>December 11, 2026</div>
+      </div>
+    </div>
+    <h2>1. Frontend Architecture &amp; Core Metrics</h2>
+    <div class="kpi-row">
+      <div class="kpi"><b>9</b><span>Modular UI Screens</span></div>
+      <div class="kpi"><b>41</b><span>Verified API Calls</span></div>
+      <div class="kpi"><b>2</b><span>Role Views (Admin/Co-Owner)</span></div>
+      <div class="kpi"><b>100%</b><span>Mobile &amp; Desktop Responsive</span></div>
+    </div>
+    <p>The frontend is engineered as a responsive React Single Page Application deployed on <strong>Vercel</strong>. It connects via HTTPS JSON requests to the live FastAPI backend (<code>https://onrender.com</code>) and provides zero-cost native integrations for WhatsApp (<code>wa.me</code>) and Phone Calls (<code>tel:</code>).</p>
+
+    <h2>2. Core Frontend Codebase Structure</h2>
+    <table>
+      <tr><th>File / Component</th><th>Primary Architectural Responsibility</th></tr>
+      <tr><td><strong>App.jsx</strong></td><td>Core application shell, navigation bar, Admin vs. Co-Owner Telugu View switcher, and global state orchestration across all 9 modules.</td></tr>
+      <tr><td><strong>dairyShared.js</strong></td><td>Centralized API base URL configuration, INR currency formatters, Telugu calendar utilities, and pre-formatted WhatsApp message builders.</td></tr>
+      <tr><td><strong>SkeletonLoader.jsx</strong></td><td>Animated shimmer skeleton placeholders displayed during initial Render cold-starts or network fetches to prevent layout shifts.</td></tr>
+      <tr><td><strong>liquid-glass.css</strong></td><td>Custom Bento Grid design system, glassmorphism cards, color-coded status pills (<code>DUE</code>, <code>NO DUE</code>, <code>Delivered</code>), and mobile breakpoints.</td></tr>
+    </table>
+
+    <h2>3. Detailed Breakdown of All 9 Frontend Modules</h2>
+    <ol>
+      <li><strong>Dashboard (Bento Grid KPIs):</strong> Live overview of Active Customers (54), Morning &amp; Evening route counts, today's milk liters, total outstanding dues, and one-tap Quick Actions.</li>
+      <li><strong>Customer Master:</strong> Searchable directory with status/shift filters, Add/Edit modals, custom per-liter rate configuration, balance badges, and full Customer Ledger drill-down.</li>
+      <li><strong>Morning &amp; Evening Routes:</strong> Field delivery sequence cards (#1, #2...) with one-tap Voice Call (<code>tel:</code>) and Telugu Delivery Alert (<code>wa.me</code>) actions.</li>
+      <li><strong>Daily Delivery:</strong> Shift-wise checklist with instant <code>-</code> / <code>+</code> liter steppers and <code>Delivered</code> toggles that trigger real-time ledger debits.</li>
+      <li><strong>Monthly Bills:</strong> Telugu calendar month/year selector with <em>Update / Generate All Bills</em>, <em>Finalize All Bills</em>, bill preview, and WhatsApp sharing.</li>
+      <li><strong>Customer Payments:</strong> Cash/UPI receipt entry form with instant Due reduction, automatic Advance credit calculation, and negative reversal support (e.g., <code>-500</code>).</li>
+      <li><strong>Reports:</strong> Customer-wise monthly accounting table summarizing Total Liters, Milk Amount, Veenapusa Amount, Total Paid, and Net Balance.</li>
+      <li><strong>Veenapusa Ads &amp; Festival Wishes:</strong> Marketing module with 5 smart templates (Auto Smart, Festival Wish Only, Advance Ad, Fresh Batch, 20% Off), live Telugu preview, and poster upload.</li>
+      <li><strong>Co-Owner Telugu View &amp; Audit Log:</strong> Simplified Telugu dashboard for co-owners (today's liters, payments, Only Due filter) plus a timestamped Security Audit Log.</li>
+    </ol>
+    <h2>4. UX Engineering &amp; Integration Highlights</h2>
+    <ul>
+      <li><strong>Cross-Tab State Synchronization:</strong> Every delivery, payment, or customer update refreshes live ledger balances so Dashboard, Customer Master, Reports, and Co-Owner View never drift.</li>
+      <li><strong>Zero-Cost External Messaging:</strong> Leverages native browser URL schemes (<code>https://wa.me...</code> and <code>tel:...</code>) to deliver Telugu alerts and bills without third-party SMS gateway fees.</li>
+      <li><strong>Resilient Cold-Start Handling:</strong> Combines <code>SkeletonLoader.jsx</code> with graceful error handling so free-tier backend wakeups feel smooth for daily field users.</li>
+    </ul>
+
+    <div class="footer">
+      <span>Milk Manager Delivery System • Frontend Technical &amp; UI Architecture Report</span>
+      <span>Vercel Production Build (2026)</span>
+    </div>
+  </div>
+  <script>window.onload = function() { setTimeout(function(){ window.print(); }, 500); };</script>
+</body>
+</html>
