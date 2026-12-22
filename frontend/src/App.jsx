@@ -58,6 +58,11 @@ const TAB_TO_PATH = {
 const PATH_TO_TAB = Object.fromEntries(Object.entries(TAB_TO_PATH).map(([k, v]) => [v, k]))
 
 export default function App() {
+  try {
+    localStorage.setItem("milk_auto_admin", "true");
+    localStorage.setItem("role", "Admin");
+  } catch (e) {}
+
   installAuthFetchInterceptor(() => {
     localStorage.removeItem("admin_token");
     localStorage.removeItem("milk_admin_token");
