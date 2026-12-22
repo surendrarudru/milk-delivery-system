@@ -30,8 +30,8 @@ export default function AuditLog({ currentUser }) {
     setError('')
     try {
       const [lRes, uRes, cRes] = await Promise.all([
-        fetch(`${API_URL}/admin/audit-logs?limit=250`),
-        fetch(`${API_URL}/admin/users`),
+        fetch(`${API_URL}/admin/audit-logs?limit=250`, { headers: { 'X-Admin-Token': safeStorage.get('milk_admin_token') || '' } }),
+        fetch(`${API_URL}/admin/users`, { headers: { 'X-Admin-Token': safeStorage.get('milk_admin_token') || '' } }),
         fetch(`${API_URL}/customers`)
       ])
       if (!lRes.ok) {
