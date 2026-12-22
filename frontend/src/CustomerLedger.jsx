@@ -1,7 +1,7 @@
 ﻿import React, { useState, useEffect } from "react";
 
-import { getApiBase } from "./utils/dairyShared";
-const API_BASE = getApiBase();
+import { getApiBaseUrl } from "./utils/dairyShared";
+const API_BASE = getApiBaseUrl();
 
 export default function CustomerLedger({ customer }) {
   const cid = customer?.CustomerID || customer?.customer_id || customer?.id;
