@@ -134,9 +134,10 @@ export default function CustomerLedger({ customer }) {
     const targetYm = descYm || dtYm;
 
     const isMonthlyMilkBill = /milk bill for/i.test(desc) || (cat === "Milk" && !/reversal|old|due|veena/i.test(desc));
+    const isCurrVpAddon = cat === "VeenaPusa" && /add-on/i.test(desc);
     const isUnfinalizedCurrent =
       !isCredit &&
-      isMonthlyMilkBill &&
+      (isMonthlyMilkBill || isCurrVpAddon) &&
       targetYm === currYm &&
       !finalizedMonths.has(currYm);
 

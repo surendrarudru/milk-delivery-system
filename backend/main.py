@@ -750,7 +750,13 @@ def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
         FROM delivery_details
         WHERE customer_id = :cid AND delivery_date >= :sd AND delivery_date < :ed
     """), {"cid": customer_id, "sd": sd, "ed": ed}).fetchone()
-    ma, va = Decimal(str(dt.ma)), Decimal(str(dt.va))
+    vp_addon = conn.execute(text("""
+        SELECT COALESCE(SUM(amount), 0) AS addon_va
+        FROM ledger_entries
+        WHERE customer_id = :cid AND category = 'VeenaPusa' AND entry_type = 'DEBIT'
+          AND reference_id IS NULL AND entry_date >= :sd AND entry_date < :ed
+    """), {"cid": customer_id, "sd": sd, "ed": ed}).scalar_one()
+    ma, va = Decimal(str(dt.ma)), Decimal(str(dt.va)) + Decimal(str(vp_addon or 0))
 
     ex = conn.execute(text("""
         SELECT bill_id, bill_status
@@ -955,12 +961,14 @@ def get_customers_summary():
 
             is_draft_ref = (ref_id is not None and int(ref_id) in draft_bill_ids and "milk bill" in desc_low)
             is_curr_milk_desc = (curr_mm_yyyy in desc_low or curr_m_yyyy in desc_low) and ("milk bill" in desc_low)
+            is_curr_vp_addon = (cat == "VeenaPusa" and ref_id is None and dt_str == curr_month_prefix)
             is_curr_unfinalized = (
                 etype == "DEBIT"
                 and cid not in finalized_curr_custs
                 and (
                     is_draft_ref
                     or is_curr_milk_desc
+                    or is_curr_vp_addon
                     or (cat == "Milk" and dt_str == curr_month_prefix and "reversal" not in desc_low and "old" not in desc_low and "due" not in desc_low)
                 )
             )
