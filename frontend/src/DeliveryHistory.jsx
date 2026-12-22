@@ -18,6 +18,9 @@ export default function DeliveryHistory({ customer }) {
 
   const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
   const monthName = monthNames[month - 1]
+  const prevMonthIndex = month === 1 ? 11 : month - 2
+  const prevYear = month === 1 ? year - 1 : year
+  const prevMonthLabel = `${monthNames[prevMonthIndex]} ${prevYear}`
   const daysInMonth = new Date(year, month, 0).getDate()
   const firstDayOfWeek = new Date(year, month - 1, 1).getDay()
   const todayStr = new Date().toLocaleDateString('en-CA')
@@ -234,71 +237,73 @@ export default function DeliveryHistory({ customer }) {
         </div>
 
         <div style={{ padding: '16px 18px', display: 'grid', gap: '14px' }}>
-          {/* Row 1: Step-by-Step Justification of Customer Card Balance */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '10px' }}>
-            <div style={{ background: '#fff', padding: '12px', borderRadius: '10px', border: '1px solid #fde68a' }}>
-              <div style={{ fontSize: '11.5px', color: '#78350f', fontWeight: 700, textTransform: 'uppercase' }}>1. Previous Month Due</div>
-              <div style={{ fontSize: '19px', fontWeight: 800, color: prevDue > 0 ? '#b45309' : '#64748b', marginTop: '4px' }}>₹{prevDue.toFixed(2)}</div>
-              {vpAmt > 0 && <div style={{ fontSize: '11.5px', color: '#92400e', fontWeight: 700 }}>Veena Pusa: ₹{vpAmt.toFixed(2)}</div>}
+          {/* Card 1: Previous Month Bill & Payment Status (Exact match with Customer Master Card) */}
+          <div style={{
+            background: overallNet > 0.01 ? '#fef2f2' : overallNet < -0.01 ? '#eff6ff' : '#ecfdf5',
+            padding: '14px 16px',
+            borderRadius: '12px',
+            border: overallNet > 0.01 ? '1.5px solid #fca5a5' : overallNet < -0.01 ? '1.5px solid #93c5fd' : '1.5px solid #6ee7b7',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px'
+          }}>
+            <div>
+              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                {prevMonthLabel} Bill & Payment Status
+              </div>
+              <div style={{ fontSize: '13.5px', color: '#1e293b', marginTop: '4px' }}>
+                Bill / Opening Due: <strong>₹{prevDue.toFixed(2)}</strong>
+                {monthPaid > 0 && <> • Paid: <strong style={{ color: '#15803d' }}>₹{monthPaid.toFixed(2)}</strong></>}
+                {vpAmt > 0 && <> • Veena Pusa: <strong>₹{vpAmt.toFixed(2)}</strong></>}
+              </div>
             </div>
 
-            <div style={{ background: '#fff', padding: '12px', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
-              <div style={{ fontSize: '11.5px', color: '#166534', fontWeight: 700, textTransform: 'uppercase' }}>2. {monthName} Payments</div>
-              <div style={{ fontSize: '19px', fontWeight: 800, color: '#15803d', marginTop: '4px' }}>₹{monthPaid.toFixed(2)}</div>
-              <div style={{ fontSize: '11.5px', color: '#475569' }}>Total Paid (All): ₹{totalPaidAll.toFixed(2)}</div>
-            </div>
-
-            <div style={{
-              background: overallNet > 0.01 ? '#fef2f2' : overallNet < -0.01 ? '#eff6ff' : '#ecfdf5',
-              padding: '12px',
-              borderRadius: '10px',
-              border: overallNet > 0.01 ? '1.5px solid #fca5a5' : overallNet < -0.01 ? '1.5px solid #93c5fd' : '1.5px solid #6ee7b7'
-            }}>
-              <div style={{ fontSize: '11.5px', color: '#334155', fontWeight: 700, textTransform: 'uppercase' }}>3. Card Balance Status</div>
+            <div style={{ textAlign: 'right' }}>
               <div style={{
-                fontSize: '19px',
+                display: 'inline-block',
+                padding: '4px 12px',
+                borderRadius: '999px',
+                fontSize: '14px',
                 fontWeight: 900,
-                marginTop: '4px',
+                background: overallNet > 0.01 ? '#fee2e2' : overallNet < -0.01 ? '#dbeafe' : '#d1fae5',
                 color: overallNet > 0.01 ? '#dc2626' : overallNet < -0.01 ? '#1d4ed8' : '#047857'
               }}>
                 {overallNet > 0.01
                   ? `₹${overallNet.toFixed(2)} DUE`
                   : overallNet < -0.01
                   ? `₹${Math.abs(overallNet).toFixed(2)} ADVANCE`
-                  : 'NO DUE (₹0.00)'}
+                  : 'NO DUE (CLEARED)'}
               </div>
-              <div style={{ fontSize: '11px', color: '#475569', fontWeight: 600 }}>
-                {overallNet > 0.01
-                  ? 'Pending finalized balance'
-                  : overallNet < -0.01
-                  ? 'Extra credit carried forward'
-                  : 'All previous bills cleared'}
+              <div style={{ fontSize: '11px', color: '#475569', marginTop: '3px', fontWeight: 600 }}>
+                Matches Customer Card Status
               </div>
             </div>
           </div>
 
-          {/* Row 2: Running Month Unfinalized Bill (Explains why it is separate from Card Due) */}
+          {/* Card 2: Current Running Month (In-Progress Deliveries) */}
           <div style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             flexWrap: 'wrap',
             gap: '12px',
-            padding: '12px 16px',
+            padding: '13px 16px',
             borderRadius: '12px',
             background: '#fffbeb',
             border: '1.5px dashed #f59e0b'
           }}>
             <div>
               <div style={{ fontSize: '12px', fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
-                4. Running Month Bill ({monthName} {year}) {isDraftBill ? '• Not Finalized Yet' : '• Finalized'}
+                {monthName} {year} — Current Running Month {isDraftBill ? '(Not Finalized)' : '(Finalized)'}
               </div>
-              <div style={{ fontSize: '13px', color: '#78350f', marginTop: '2px' }}>
-                Delivered Milk: <strong>{Number(milkQty).toFixed(2)} L</strong> × ₹{rate}/L {isDraftBill ? '(Added to card only after month-end finalize)' : ''}
+              <div style={{ fontSize: '13.5px', color: '#78350f', marginTop: '3px' }}>
+                Delivered Milk: <strong>{Number(milkQty).toFixed(2)} L</strong> × ₹{rate}/L
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#92400e' }}>Running Bill Amount</div>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: '#92400e' }}>Running Total</div>
               <div style={{ fontSize: '20px', fontWeight: 900, color: '#b45309' }}>₹{(milkAmt + vpAmt).toFixed(2)}</div>
             </div>
           </div>
