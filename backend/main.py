@@ -1459,11 +1459,12 @@ def get_partner_dashboard(today_str: Optional[str] = None):
         today_ist = date.fromisoformat(today_str) if today_str else datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
         summary_list = get_customers_summary()
         with engine.begin() as conn:
+            active_cnt = conn.execute(text("SELECT COUNT(*) FROM customers WHERE COALESCE(is_active, TRUE) = TRUE")).scalar() or 0
             del_rows = conn.execute(text("""
-                SELECT session_id, COALESCE(SUM(milk_quantity), 0) AS total_l, COUNT(DISTINCT customer_id) AS cnt
+                SELECT session_id, delivery_status, COALESCE(SUM(milk_quantity), 0) AS total_l, COUNT(DISTINCT customer_id) AS cnt
                 FROM delivery_details
-                WHERE delivery_date = :td AND delivery_status = 'Delivered'
-                GROUP BY session_id
+                WHERE delivery_date = :td
+                GROUP BY session_id, delivery_status
             """), {"td": today_ist}).fetchall()
             pay_rows = conn.execute(text("""
                 SELECT cp.*, c.customer_code, c.customer_name, c.reference_name
@@ -1473,12 +1474,21 @@ def get_partner_dashboard(today_str: Optional[str] = None):
                 ORDER BY cp.payment_id DESC
             """), {"td": today_ist}).fetchall()
 
-        morn_l, morn_c, eve_l, eve_c = 0.0, 0, 0.0, 0
+        morn_l, morn_c, morn_pend = 0.0, 0, 0
+        eve_l, eve_c, eve_pend = 0.0, 0, 0
         for dr in del_rows:
-            if int(dr.session_id or 0) == 1:
-                morn_l, morn_c = float(dr.total_l), int(dr.cnt)
-            elif int(dr.session_id or 0) == 2:
-                eve_l, eve_c = float(dr.total_l), int(dr.cnt)
+            sid = int(dr.session_id or 0)
+            st = str(dr.delivery_status or "")
+            if sid == 1:
+                if st == "Delivered":
+                    morn_l, morn_c = float(dr.total_l), int(dr.cnt)
+                else:
+                    morn_pend += int(dr.cnt)
+            elif sid == 2:
+                if st == "Delivered":
+                    eve_l, eve_c = float(dr.total_l), int(dr.cnt)
+                else:
+                    eve_pend += int(dr.cnt)
 
         today_payments = []
         today_paid_total = 0.0
@@ -1518,8 +1528,8 @@ def get_partner_dashboard(today_str: Optional[str] = None):
                     "CustomerName": c.get("CustomerName"),
                     "ReferenceName": c.get("ReferenceName"),
                     "DisplayName": c.get("DisplayName") or c.get("ReferenceName") or c.get("CustomerName"),
-                    "OpeningDue": round(float(c.get("OpeningDue") or 0), 2),
-                    "MilkDue": round(float(c.get("MilkDue") or 0), 2),
+                    "OpeningDue": round(float(c.get("OpeningDue") or c.get("PrevDue") or 0), 2),
+                    "MilkDue": round(float(c.get("MilkDue") or c.get("CurrMonthBill") or 0), 2),
                     "VeenaPusaDue": round(float(c.get("VeenaPusaDue") or 0), 2),
                     "TotalDue": round(due, 2)
                 })
@@ -1527,10 +1537,13 @@ def get_partner_dashboard(today_str: Optional[str] = None):
         due_customers.sort(key=lambda x: x["TotalDue"], reverse=True)
         return {
             "DateFormatted": today_ist.strftime("%d %b %Y"),
+            "ActiveCustomerCount": int(active_cnt),
             "MorningMilkLiters": round(morn_l, 2),
             "MorningDeliveredCount": morn_c,
+            "MorningPendingCount": morn_pend,
             "EveningMilkLiters": round(eve_l, 2),
             "EveningDeliveredCount": eve_c,
+            "EveningPendingCount": eve_pend,
             "TodayPayments": today_payments,
             "TodayCollectedAmount": round(today_paid_total, 2),
             "DueCustomers": due_customers,
@@ -1541,16 +1554,15 @@ def get_partner_dashboard(today_str: Optional[str] = None):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/tts/telugu")
-def tts_telugu(q: str):
-    clean_q = (q or "").strip()[:240]
-    if not clean_q:
-        raise HTTPException(status_code=400, detail="Text is required")
-    telugu_text = _prepare_pure_telugu_tts(clean_q)
+def tts_telugu(q: str = Query(..., min_length=1, max_length=500)):
     try:
+        from gtts import gTTS
+        import io
+        from fastapi.responses import StreamingResponse
         buf = io.BytesIO()
-        tts = gTTS(text=telugu_text, lang="te", slow=False)
+        tts = gTTS(text=q, lang="te", slow=False)
         tts.write_to_fp(buf)
         buf.seek(0)
-        return Response(content=buf.read(), media_type="audio/mpeg")
+        return StreamingResponse(buf, media_type="audio/mpeg", headers={"Cache-Control": "no-cache"})
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Telugu TTS error: {e}")
+        raise HTTPException(status_code=500, detail=f"TTS failed: {e}")
