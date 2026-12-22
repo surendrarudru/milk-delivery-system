@@ -911,18 +911,26 @@ def get_customers_summary():
 
             today_ist = datetime.now(IST).date()
             curr_month_prefix = f"{today_ist.year:04d}-{today_ist.month:02d}"
+            curr_mm_yyyy = f"{today_ist.month:02d}/{today_ist.year:04d}"
+            curr_m_yyyy = f"{today_ist.month}/{today_ist.year:04d}"
 
             finalized_curr_custs = set()
+            draft_bill_ids = set()
             try:
                 mb_rows = conn.execute(text("SELECT * FROM monthly_bills")).fetchall()
                 for mr in mb_rows:
                     md = dict(mr._mapping)
+                    bid = md.get("bill_id") or md.get("BillID")
                     yr = md.get("bill_year") or md.get("BillYear")
                     mo = md.get("bill_month") or md.get("BillMonth")
                     st = str(md.get("bill_status") or md.get("BillStatus") or "").strip().lower()
                     cid_m = md.get("customer_id") or md.get("CustomerID")
-                    if yr == today_ist.year and mo == today_ist.month and st == "finalized" and cid_m:
-                        finalized_curr_custs.add(cid_m)
+                    if st == "finalized":
+                        if yr == today_ist.year and mo == today_ist.month and cid_m:
+                            finalized_curr_custs.add(cid_m)
+                    else:
+                        if bid is not None:
+                            draft_bill_ids.add(int(bid))
             except Exception:
                 pass
 
@@ -940,16 +948,23 @@ def get_customers_summary():
             val = Decimal(str(rd.get("amount") or rd.get("Amount") or 0))
             raw_dt = rd.get("transaction_date") or rd.get("entry_date") or rd.get("EntryDate") or rd.get("created_at")
             dt_str = str(raw_dt)[:7] if raw_dt is not None else ""
+            desc_low = str(rd.get("description") or rd.get("Description") or "").lower()
+            ref_id = rd.get("reference_id") or rd.get("ReferenceID")
 
             b = bal_map.setdefault(cid, {"OpeningBalance": Decimal("0"), "Milk": Decimal("0"), "VeenaPusa": Decimal("0")})
-            desc_low = str(rd.get("description") or rd.get("Description") or "").lower()
-            is_monthly_bill = ("milk bill for" in desc_low) or (cat == "Milk" and "reversal" not in desc_low and "old" not in desc_low and "due" not in desc_low)
+
+            is_draft_ref = (ref_id is not None and int(ref_id) in draft_bill_ids and "milk bill" in desc_low)
+            is_curr_milk_desc = (curr_mm_yyyy in desc_low or curr_m_yyyy in desc_low) and ("milk bill" in desc_low)
             is_curr_unfinalized = (
                 etype == "DEBIT"
-                and is_monthly_bill
-                and dt_str == curr_month_prefix
                 and cid not in finalized_curr_custs
+                and (
+                    is_draft_ref
+                    or is_curr_milk_desc
+                    or (cat == "Milk" and dt_str == curr_month_prefix and "reversal" not in desc_low and "old" not in desc_low and "due" not in desc_low)
+                )
             )
+
             if is_curr_unfinalized:
                 running_map[cid] = running_map.get(cid, Decimal("0")) + val
             else:
