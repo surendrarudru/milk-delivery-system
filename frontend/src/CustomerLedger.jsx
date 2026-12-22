@@ -1,17 +1,22 @@
 ﻿import React, { useState, useEffect } from "react";
-import { getApiBaseUrl } from "./utils/dairyShared";
 
-export default function CustomerLedger(props) {
-  const custObj = props.customer || props.selectedCustomer || {};
-  const cid = props.customerId || props.customer_id || custObj.CustomerID || custObj.customer_id || custObj.id;
-  const cname = props.customerName || props.customer_name || custObj.CustomerName || custObj.customer_name || "";
-  const ccode = props.customerCode || props.customer_code || custObj.CustomerCode || custObj.customer_code || "";
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+    ? "http://127.0.0.1:8000"
+    : "https://onrender.com");
+
+export default function CustomerLedger({ customer }) {
+  const cid = customer?.CustomerID || customer?.customer_id || customer?.id;
+  const cname = customer?.CustomerName || customer?.customer_name || "";
+  const ccode = customer?.CustomerCode || customer?.customer_code || "";
 
   const [entries, setEntries] = useState([]);
   const [balances, setBalances] = useState({ OpeningBalance: 0, Milk: 0, VeenaPusa: 0 });
   const [filterType, setFilterType] = useState("ALL");
   const [accountFilter, setAccountFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
+  const [errMsg, setErrMsg] = useState("");
 
   const fetchLedger = async () => {
     if (!cid) {
@@ -19,19 +24,19 @@ export default function CustomerLedger(props) {
       return;
     }
     setLoading(true);
+    setErrMsg("");
     try {
-      const base = getApiBaseUrl();
-      const res = await fetch(`${base}/customers/${cid}/ledger`);
-      if (res.ok) {
-        const data = await res.json();
-        const list = Array.isArray(data)
-          ? data
-          : data.entries || data.ledger || data.transactions || data.items || data.records || Object.values(data).find((v) => Array.isArray(v)) || [];
-        setEntries(list);
-        if (data.balances) setBalances(data.balances);
-      }
+      const res = await fetch(`${API_BASE}/customers/${cid}/ledger`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const list = Array.isArray(data)
+        ? data
+        : data.transactions || data.entries || data.ledger || data.items || Object.values(data).find(Array.isArray) || [];
+      setEntries(list);
+      if (data.balances) setBalances(data.balances);
     } catch (e) {
       console.error("Ledger load error:", e);
+      setErrMsg("Could not load ledger entries. Please tap Refresh.");
     } finally {
       setLoading(false);
     }
@@ -48,41 +53,48 @@ export default function CustomerLedger(props) {
     return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   };
 
-  const chrono = [...entries].sort((a, b) => (a.EntryID || a.entry_id || 0) - (b.EntryID || b.entry_id || 0));
+  // Sort chronologically by entry_date & ledger_id, compute running balance, then reverse for UPI-style newest-first feed
+  const chrono = [...entries].sort((a, b) => {
+    const da = String(a.entry_date || a.EntryDate || "");
+    const db = String(b.entry_date || b.EntryDate || "");
+    if (da !== db) return da.localeCompare(db);
+    return (a.ledger_id || a.EntryID || 0) - (b.ledger_id || b.EntryID || 0);
+  });
+
   let running = 0;
   const enriched = chrono.map((item) => {
-    const etype = String(item.EntryType || item.entry_type || "").toUpperCase();
-    const amt = Number(item.Amount ?? item.amount ?? 0);
-    const cat = item.Category || item.category || "Milk";
-    const desc = item.Description || item.description || (etype === "CREDIT" ? "Payment Received" : `${cat} Bill`);
-    const dt = item.TransactionDate || item.EntryDate || item.transaction_date || item.entry_date;
+    const etype = String(item.entry_type || item.EntryType || "").toUpperCase();
+    const amt = Number(item.amount ?? item.Amount ?? item.debit ?? item.credit ?? 0);
+    const cat = item.category || item.Category || "Milk";
+    const desc = item.description || item.Description || (etype === "CREDIT" ? "Payment Received" : `${cat} Bill`);
+    const dt = item.entry_date || item.EntryDate;
 
     if (etype === "DEBIT") running += amt;
     else running -= amt;
 
     return {
-      id: item.EntryID || item.entry_id,
+      id: item.ledger_id || item.EntryID,
       etype,
       amt,
       cat,
       desc,
       dt,
-      closingBal: running,
+      closingBal: item.running_balance !== undefined ? Number(item.running_balance) : running,
     };
   });
 
-  const displayList = enriched
+  const displayList = [...enriched]
     .reverse()
     .filter((row) => (filterType === "ALL" ? true : row.etype === filterType))
     .filter((row) => (accountFilter === "ALL" ? true : row.cat === accountFilter));
 
   const netBalance = enriched.length > 0
-    ? enriched[0].closingBal
+    ? enriched[enriched.length - 1].closingBal
     : (Number(balances.OpeningBalance || 0) + Number(balances.Milk || 0) + Number(balances.VeenaPusa || 0));
 
   return (
     <div style={{ fontFamily: "inherit", color: "#0f172a" }}>
-      {/* Top UPI-Style Summary Header */}
+      {/* Top UPI-Style Summary Card */}
       <div
         style={{
           background: "linear-gradient(135deg, #065f46 0%, #047857 100%)",
@@ -99,7 +111,7 @@ export default function CustomerLedger(props) {
       >
         <div>
           <div style={{ fontSize: "12px", opacity: 0.85, textTransform: "uppercase", letterSpacing: "0.5px" }}>
-            Statement {cname ? `• ${cname}` : ""} {ccode ? `(${ccode})` : ""}
+            Statement • {cname} ({ccode})
           </div>
           <div style={{ fontSize: "24px", fontWeight: 800, marginTop: "4px" }}>
             {netBalance >= 1
@@ -127,9 +139,9 @@ export default function CustomerLedger(props) {
         </button>
       </div>
 
-      {/* Filter Pills (GPay Style) */}
+      {/* Filter Tabs */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
-        <div style={{ display: "flex", gap: "6px" }}>
+        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
           {[
             { key: "ALL", label: `All (${enriched.length})` },
             { key: "CREDIT", label: "Payments Received" },
@@ -175,6 +187,8 @@ export default function CustomerLedger(props) {
       {/* UPI Transaction Feed */}
       {loading ? (
         <div style={{ padding: "24px", textAlign: "center", color: "#64748b" }}>Loading transaction history...</div>
+      ) : errMsg ? (
+        <div style={{ padding: "16px", textAlign: "center", color: "#b91c1c", background: "#fef2f2", borderRadius: "10px" }}>{errMsg}</div>
       ) : displayList.length === 0 ? (
         <div style={{ padding: "24px", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "12px" }}>
           No transactions found for this filter.
