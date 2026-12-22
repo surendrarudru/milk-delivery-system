@@ -1,197 +1,262 @@
-import { useEffect, useState } from 'react'
+﻿import React, { useState, useEffect } from "react";
+import { getApiBaseUrl } from "./utils/dairyShared";
 
-const isLocal = window.location.hostname === 'localhost' || window.location.hostname.startsWith('192.168.')
-const API_URL = import.meta.env.VITE_API_URL || (isLocal ? 'http://' + window.location.hostname + ':8000' : 'https://milk-delivery-api-bn26.onrender.com')
+export default function CustomerLedger({ customerId, customerName, customerCode }) {
+  const [entries, setEntries] = useState([]);
+  const [balances, setBalances] = useState({ OpeningBalance: 0, Milk: 0, VeenaPusa: 0 });
+  const [filterType, setFilterType] = useState("ALL"); // ALL | CREDIT | DEBIT
+  const [accountFilter, setAccountFilter] = useState("ALL");
+  const [loading, setLoading] = useState(true);
 
-function CustomerLedger({ customer }) {
-  const [ledgerData, setLedgerData] = useState(null)
-  const [accountFilter, setAccountFilter] = useState('All')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-
-  async function loadLedger() {
-    if (!customer?.CustomerID) return
-
-    setLoading(true)
-    setError('')
-
+  const fetchLedger = async () => {
+    setLoading(true);
     try {
-      const response = await fetch(
-        `${API_URL}/customers/${customer.CustomerID}/ledger`
-      )
-
-      if (!response.ok) {
-        const message = await response.text()
-        throw new Error(message || 'Customer ledger load failed')
+      const base = getApiBaseUrl();
+      const res = await fetch(`${base}/customers/${customerId}/ledger`);
+      if (res.ok) {
+        const data = await res.json();
+        setEntries(Array.isArray(data.entries) ? data.entries : Array.isArray(data) ? data : []);
+        if (data.balances) setBalances(data.balances);
       }
-
-      const data = await response.json()
-      setLedgerData(data)
-    } catch (err) {
-      setError(err.message)
+    } catch (e) {
+      console.error("Ledger load error:", e);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   useEffect(() => {
-    loadLedger()
-  }, [customer?.CustomerID])
+    if (customerId) fetchLedger();
+  }, [customerId]);
 
-  function formatDate(value) {
-    if (!value) return '-'
-    return new Date(value).toLocaleDateString('en-IN')
-  }
+  const formatDate = (raw) => {
+    if (!raw) return "";
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return String(raw);
+    return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  };
 
-  function formatCurrency(value) {
-    return Number(value || 0).toLocaleString('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 2
-    })
-  }
+  // Compute running balance chronologically then show newest first (like GPay/PhonePe)
+  const chrono = [...entries].sort((a, b) => (a.EntryID || a.entry_id || 0) - (b.EntryID || b.entry_id || 0));
+  let running = 0;
+  const enriched = chrono.map((item) => {
+    const etype = String(item.EntryType || item.entry_type || "").toUpperCase();
+    const amt = Number(item.Amount ?? item.amount ?? 0);
+    const cat = item.Category || item.category || "Milk";
+    const desc = item.Description || item.description || (etype === "CREDIT" ? "Payment Received" : `${cat} Bill`);
+    const dt = item.TransactionDate || item.EntryDate || item.transaction_date || item.entry_date;
 
-  function formatBalanceLabel(amount) {
-    const num = Number(amount || 0)
-    if (num > 0) return `${formatCurrency(num)} Due`
-    if (num < 0) return `${formatCurrency(Math.abs(num))} Advance`
-    return '₹0.00 (Settled)'
-  }
+    if (etype === "DEBIT") running += amt;
+    else running -= amt;
 
-  function formatAccountName(accountType) {
-    if (accountType === 'OpeningBalance') return 'Opening Balance'
-    if (accountType === 'VeenaPusa') return 'Veena Pusa'
-    return accountType || '-'
-  }
+    return {
+      id: item.EntryID || item.entry_id,
+      etype,
+      amt,
+      cat,
+      desc,
+      dt,
+      closingBal: running,
+    };
+  });
 
-  const transactions = Array.isArray(ledgerData?.Transactions)
-    ? ledgerData.Transactions
-    : []
+  const displayList = enriched
+    .reverse()
+    .filter((row) => (filterType === "ALL" ? true : row.etype === filterType))
+    .filter((row) => (accountFilter === "ALL" ? true : row.cat === accountFilter));
 
-  const filteredTransactions = transactions.filter(item => {
-    if (accountFilter === 'All') return true
-    return item.AccountType === accountFilter
-  })
-
-  const balances = ledgerData?.AccountBalances || {
-    OpeningBalance: 0,
-    Milk: 0,
-    VeenaPusa: 0
-  }
+  const netBalance = enriched.length > 0 ? enriched[0].closingBal : (Number(balances.OpeningBalance || 0) + Number(balances.Milk || 0) + Number(balances.VeenaPusa || 0));
 
   return (
-    <div className="monthly-bills-section">
-      <div className="section-heading">
+    <div style={{ fontFamily: "inherit", color: "#0f172a" }}>
+      {/* Top UPI-Style Summary Header */}
+      <div
+        style={{
+          background: "linear-gradient(135deg, #065f46 0%, #047857 100%)",
+          color: "#fff",
+          borderRadius: "14px",
+          padding: "16px 18px",
+          marginBottom: "14px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "12px",
+        }}
+      >
         <div>
-          <h3>Customer Ledger</h3>
-          <p>
-            {customer?.CustomerName} — {customer?.CustomerCode}
-          </p>
+          <div style={{ fontSize: "12px", opacity: 0.85, textTransform: "uppercase", letterSpacing: "0.5px" }}>
+            Statement • {customerName} ({customerCode})
+          </div>
+          <div style={{ fontSize: "24px", fontWeight: 800, marginTop: "4px" }}>
+            {netBalance >= 1
+              ? `₹${netBalance.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} Due`
+              : netBalance <= -1
+              ? `₹${Math.abs(netBalance).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} Advance`
+              : "₹0 • All Settled"}
+          </div>
         </div>
 
         <button
-          type="button"
-          className="cancel-btn"
-          onClick={loadLedger}
-          disabled={loading}
+          onClick={fetchLedger}
+          style={{
+            background: "rgba(255,255,255,0.18)",
+            border: "1px solid rgba(255,255,255,0.35)",
+            color: "#fff",
+            padding: "7px 14px",
+            borderRadius: "8px",
+            fontWeight: 600,
+            cursor: "pointer",
+            fontSize: "13px",
+          }}
         >
-          {loading ? 'Loading...' : 'Refresh'}
+          ↻ Refresh
         </button>
       </div>
 
-      {error && <div className="customer-error">{error}</div>}
-
-      {loading ? (
-        <p>Loading ledger transactions...</p>
-      ) : (
-        <>
-          {/* Account-wise Current Balances */}
-          <div className="bill-summary-grid">
-            <div className="bill-summary-item">
-              <span>Opening Balance</span>
-              <strong>{formatBalanceLabel(balances.OpeningBalance)}</strong>
-            </div>
-
-            <div className="bill-summary-item">
-              <span>Milk Account</span>
-              <strong>{formatBalanceLabel(balances.Milk)}</strong>
-            </div>
-
-            <div className="bill-summary-item">
-              <span>Veena Pusa Account</span>
-              <strong>{formatBalanceLabel(balances.VeenaPusa)}</strong>
-            </div>
-          </div>
-
-          {/* Filter Toolbar */}
-          <div className="customer-toolbar" style={{ marginTop: '15px' }}>
-            <select
-              value={accountFilter}
-              onChange={e => setAccountFilter(e.target.value)}
+      {/* Filter Pills (GPay Style) */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
+        <div style={{ display: "flex", gap: "6px" }}>
+          {[
+            { key: "ALL", label: `All (${enriched.length})` },
+            { key: "CREDIT", label: "Payments Received" },
+            { key: "DEBIT", label: "Bills Added" },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setFilterType(tab.key)}
+              style={{
+                padding: "6px 12px",
+                borderRadius: "999px",
+                border: filterType === tab.key ? "1.5px solid #047857" : "1px solid #cbd5e1",
+                background: filterType === tab.key ? "#ecfdf5" : "#fff",
+                color: filterType === tab.key ? "#065f46" : "#475569",
+                fontWeight: 600,
+                fontSize: "12.5px",
+                cursor: "pointer",
+              }}
             >
-              <option value="All">All Accounts ({transactions.length})</option>
-              <option value="OpeningBalance">Opening Balance</option>
-              <option value="Milk">Milk</option>
-              <option value="VeenaPusa">Veena Pusa</option>
-            </select>
-          </div>
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
-          {/* Transactions Table */}
-          {filteredTransactions.length === 0 ? (
-            <div className="profile-placeholder">
-              <h3>No Ledger Transactions</h3>
-              <p>No debit or credit records found for this filter.</p>
-            </div>
-          ) : (
-            <div className="bill-table-wrapper">
-              <table className="bill-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Date</th>
-                    <th>Type</th>
-                    <th>Account</th>
-                    <th>Description</th>
-                    <th>Debit (Due)</th>
-                    <th>Credit (Paid)</th>
-                    <th>Account Balance</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredTransactions.map(row => (
-                    <tr key={row.LedgerID}>
-                      <td>#{row.LedgerID}</td>
-                      <td>{formatDate(row.TransactionDate)}</td>
-                      <td>
-                        <span className="payment-mode-badge">
-                          {row.TransactionType}
-                        </span>
-                      </td>
-                      <td>{formatAccountName(row.AccountType)}</td>
-                      <td>{row.Description || '-'}</td>
-                      <td style={{ color: Number(row.DebitAmount) > 0 ? '#b42318' : '#64748b', fontWeight: 600 }}>
-                        {Number(row.DebitAmount) > 0
-                          ? formatCurrency(row.DebitAmount)
-                          : '-'}
-                      </td>
-                      <td style={{ color: Number(row.CreditAmount) > 0 ? '#15803d' : '#64748b', fontWeight: 600 }}>
-                        {Number(row.CreditAmount) > 0
-                          ? formatCurrency(row.CreditAmount)
-                          : '-'}
-                      </td>
-                      <td>
-                        <strong>{formatBalanceLabel(row.Balance)}</strong>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
+        <select
+          value={accountFilter}
+          onChange={(e) => setAccountFilter(e.target.value)}
+          style={{
+            padding: "6px 10px",
+            borderRadius: "8px",
+            border: "1px solid #cbd5e1",
+            fontSize: "12.5px",
+            background: "#fff",
+          }}
+        >
+          <option value="ALL">All Accounts</option>
+          <option value="Milk">Milk Account</option>
+          <option value="VeenaPusa">Veena Pusa</option>
+          <option value="OpeningBalance">Opening Balance</option>
+        </select>
+      </div>
+
+      {/* UPI Transaction Feed */}
+      {loading ? (
+        <div style={{ padding: "24px", textAlign: "center", color: "#64748b" }}>Loading transaction history...</div>
+      ) : displayList.length === 0 ? (
+        <div style={{ padding: "24px", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "12px" }}>
+          No transactions found for this filter.
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxHeight: "380px", overflowY: "auto", paddingRight: "2px" }}>
+          {displayList.map((tx, idx) => {
+            const isPaid = tx.etype === "CREDIT";
+            return (
+              <div
+                key={tx.id || idx}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: "12px 14px",
+                  background: "#ffffff",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "12px",
+                  boxShadow: "0 1px 2px rgba(15,23,42,0.03)",
+                }}
+              >
+                {/* Left Icon + Title + Date */}
+                <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
+                  <div
+                    style={{
+                      width: "38px",
+                      height: "38px",
+                      borderRadius: "50%",
+                      background: isPaid ? "#dcfce7" : "#fef3c7",
+                      color: isPaid ? "#15803d" : "#b45309",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "17px",
+                      fontWeight: 800,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {isPaid ? "↙" : "↗"}
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: "14px", color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {tx.desc}
+                    </div>
+                    <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px", display: "flex", gap: "6px", alignItems: "center" }}>
+                      <span>{formatDate(tx.dt)}</span>
+                      <span>•</span>
+                      <span
+                        style={{
+                          background: "#f1f5f9",
+                          padding: "1px 6px",
+                          borderRadius: "4px",
+                          fontSize: "11px",
+                          fontWeight: 600,
+                          color: "#334155",
+                        }}
+                      >
+                        {tx.cat === "VeenaPusa" ? "Veena Pusa" : tx.cat === "OpeningBalance" ? "Opening" : "Milk"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Amount + Closing Balance */}
+                <div style={{ textAlign: "right", flexShrink: 0, marginLeft: "10px" }}>
+                  <div
+                    style={{
+                      fontWeight: 800,
+                      fontSize: "15px",
+                      color: isPaid ? "#15803d" : "#0f172a",
+                    }}
+                  >
+                    {isPaid ? `+ ₹${tx.amt.toLocaleString("en-IN")}` : `- ₹${tx.amt.toLocaleString("en-IN")}`}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: "11.5px",
+                      fontWeight: 600,
+                      marginTop: "2px",
+                      color: tx.closingBal >= 1 ? "#dc2626" : tx.closingBal <= -1 ? "#0369a1" : "#15803d",
+                    }}
+                  >
+                    {tx.closingBal >= 1
+                      ? `Bal: ₹${tx.closingBal.toLocaleString("en-IN")} Due`
+                      : tx.closingBal <= -1
+                      ? `Bal: ₹${Math.abs(tx.closingBal).toLocaleString("en-IN")} Adv`
+                      : "Settled ₹0"}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
-  )
+  );
 }
-
-export default CustomerLedger
