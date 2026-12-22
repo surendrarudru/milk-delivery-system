@@ -1466,8 +1466,7 @@ def get_partner_dashboard(today_str: Optional[str] = None):
                 GROUP BY session_id
             """), {"td": today_ist}).fetchall()
             pay_rows = conn.execute(text("""
-                SELECT cp.payment_id, cp.customer_id, c.customer_code, c.customer_name, c.reference_name,
-                       cp.total_paid, cp.payment_mode, cp.updated_by, cp.updated_at
+                SELECT cp.*, c.customer_code, c.customer_name, c.reference_name
                 FROM customer_payments cp
                 JOIN customers c ON c.customer_id = cp.customer_id
                 WHERE cp.payment_date = :td
@@ -1484,24 +1483,26 @@ def get_partner_dashboard(today_str: Optional[str] = None):
         today_payments = []
         today_paid_total = 0.0
         for pr in pay_rows:
-            amt = float(pr.total_paid or 0)
+            rmap = dict(pr._mapping)
+            amt = float(rmap.get("total_paid") or 0)
             today_paid_total += amt
+            upd_at = rmap.get("updated_at") or rmap.get("created_at")
             upd_str = ""
-            if getattr(pr, "updated_at", None):
+            if upd_at:
                 try:
-                    upd_str = pr.updated_at.strftime("%I:%M %p")
+                    upd_str = upd_at.strftime("%I:%M %p")
                 except Exception:
-                    upd_str = str(pr.updated_at)
+                    upd_str = str(upd_at)
             today_payments.append({
-                "PaymentID": pr.payment_id,
-                "CustomerID": pr.customer_id,
-                "CustomerCode": pr.customer_code or "",
-                "CustomerName": pr.customer_name,
-                "ReferenceName": pr.reference_name,
-                "DisplayName": pr.reference_name or pr.customer_name,
+                "PaymentID": rmap.get("payment_id"),
+                "CustomerID": rmap.get("customer_id"),
+                "CustomerCode": rmap.get("customer_code") or "",
+                "CustomerName": rmap.get("customer_name") or "",
+                "ReferenceName": rmap.get("reference_name") or "",
+                "DisplayName": rmap.get("reference_name") or rmap.get("customer_name") or "",
                 "TotalPaid": amt,
-                "PaymentMode": pr.payment_mode or "Cash",
-                "UpdatedBy": getattr(pr, "updated_by", None) or "Sudheer",
+                "PaymentMode": rmap.get("payment_mode") or "Cash",
+                "UpdatedBy": rmap.get("updated_by") or rmap.get("recorded_by") or "Sudheer",
                 "UpdatedAt": upd_str
             })
 
