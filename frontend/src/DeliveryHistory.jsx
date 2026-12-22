@@ -108,7 +108,7 @@ export default function DeliveryHistory({ customer }) {
   const rawOverallNet = Number(ab.OpeningBalance || 0) + Number(ab.Milk || 0) + Number(ab.VeenaPusa || 0)
   const isDraftBill = !bill || String(bill.BillStatus || '').toLowerCase() !== 'finalized'
   // Only subtract the unfinalized monthly milk bill (not Veena Pusa or payment reversals)
-  const currentMonthUnfinalized = (isDraftBill && year === now.getFullYear() && month === (now.getMonth() + 1)) ? milkAmt : 0
+  const currentMonthUnfinalized = (isDraftBill && year === now.getFullYear() && month === (now.getMonth() + 1)) ? (milkAmt + vpAmt) : 0
   const overallNet = Math.round((rawOverallNet - currentMonthUnfinalized) * 100) / 100
   const inferredPrev = Math.max(0, Math.round((rawOverallNet - (milkAmt + vpAmt) + monthPaid) * 100) / 100)
   const prevDue = bill ? Math.max(Number(bill.PreviousOpeningBalance || 0) + Number(bill.PreviousMilkBalance || 0) + Number(bill.PreviousVeenaPusaBalance || 0), inferredPrev) : inferredPrev

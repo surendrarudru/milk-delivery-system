@@ -74,7 +74,7 @@ export default function Reports() {
       return {
         ...r, CustomerCode: r.CustomerCode || c.CustomerCode || '',
         OldDue: oldDue, MonthBill: monthBill, PaidAmt: paidApprox,
-        NetDue: Math.round(netBal * 100) / 100, FullCust: c.CustomerID ? c : r
+        NetDue: c.CustomerID ? Math.round((Number(c.TotalDue || 0) - Number(c.TotalAdvance || 0)) * 100) / 100 : Math.round(netBal * 100) / 100, FullCust: c.CustomerID ? c : r
       }
     })
   }, [customers, monthlyRows])
