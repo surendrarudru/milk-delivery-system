@@ -1,4 +1,3 @@
-import { installAuthFetchInterceptor } from "./utils/dairyShared";
 import './liquid-glass.css'
 import { safeStorage } from './utils/dairyShared'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -63,10 +62,7 @@ export default function App() {
     localStorage.setItem("role", "Admin");
   } catch (e) {}
 
-  installAuthFetchInterceptor(() => {
-    localStorage.removeItem("admin_token");
-    localStorage.removeItem("milk_admin_token");
-  });
+  
   const [adminAuth, setAdminAuth] = useState(() => {
     try { return JSON.parse(safeStorage.get('mm_admin_auth') || 'null') } catch { return null }
   })

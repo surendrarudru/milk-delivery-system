@@ -53,25 +53,12 @@ export function openWhatsAppMessage(phone, message) {
   const win = window.open(url, "_blank", "noopener,noreferrer");
   return Boolean(win);
 }
-export function installAuthFetchInterceptor(onUnauthorized) {
-  if (window.__milkAuthFetchInstalled) return;
-  window.__milkAuthFetchInstalled = true;
-  const origFetch = window.fetch.bind(window);
-  window.fetch = async (input, init = {}) => {
-    const urlStr = typeof input === "string" ? input : (input && input.url) || "";
-    const apiBase = getApiBaseUrl();
-    if (urlStr.startsWith(apiBase) || urlStr.includes("onrender.com")) {
-      const token = localStorage.getItem("admin_token") || localStorage.getItem("milk_admin_token") || "";
-      const headers = new Headers(init.headers || (typeof input !== "string" && input.headers) || {});
-      if (token && !headers.has("X-Admin-Token")) {
-        headers.set("X-Admin-Token", token);
-      }
-      init = { ...init, headers };
-    }
-    const res = await origFetch(input, init);
-    if (res.status === 401 && typeof onUnauthorized === "function") {
-      onUnauthorized();
-    }
-    return res;
-  };
+
+export function getApiBaseUrl() {
+  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;
+  const host = window.location.hostname;
+  if (host === "localhost" || host === "127.0.0.1" || host.startsWith("192.168.")) {
+    return `http://${host}:8000`;
+  }
+  return "https://onrender.com";
 }
