@@ -328,9 +328,9 @@ def save_deliveries(request: DeliverySaveRequest):
                 v_rate = Decimal(str(c.venna_pusa_rate if c else 0))
                 m_qty = Decimal("0") if item.DeliveryStatus == "Undelivered" else Decimal(str(item.MilkQuantity))
                 v_qty = Decimal("0") if (item.DeliveryStatus == "Undelivered" or not item.VeenaPusaDelivered) else Decimal(str(item.VennaPusaQuantity))
-                old = conn.execute(text("SELECT detail_id FROM delivery_details WHERE session_id = :sid AND customer_id = :cid"), {"sid": sid, "cid": item.CustomerID}).fetchone()
+                old = conn.execute(text("SELECT detail_id FROM delivery_details WHERE customer_id = :cid AND delivery_date = :dd AND session_type = :s"), {"cid": item.CustomerID, "dd": request.DeliveryDate, "s": session}).fetchone()
                 if old:
-                    conn.execute(text("UPDATE delivery_details SET delivery_status=:st, milk_quantity=:mq, venna_pusa_quantity=:vq, remarks=:rm WHERE detail_id=:did"), {"st": item.DeliveryStatus, "mq": m_qty, "vq": v_qty, "rm": item.Notes, "did": old.detail_id})
+                    conn.execute(text("UPDATE delivery_details SET session_id=:sid, delivery_status=:st, milk_quantity=:mq, milk_rate=:mr, venna_pusa_quantity=:vq, venna_pusa_rate=:vr, remarks=:rm WHERE detail_id=:did"), {"sid": sid, "st": item.DeliveryStatus, "mq": m_qty, "mr": m_rate, "vq": v_qty, "vr": v_rate, "rm": item.Notes, "did": old.detail_id})
                 else:
                     conn.execute(text("INSERT INTO delivery_details (session_id, customer_id, delivery_date, session_type, delivery_status, milk_quantity, milk_rate, venna_pusa_quantity, venna_pusa_rate, remarks) VALUES (:sid, :cid, :dd, :s, :st, :mq, :mr, :vq, :vr, :rm)"), {"sid": sid, "cid": item.CustomerID, "dd": request.DeliveryDate, "s": session, "st": item.DeliveryStatus, "mq": m_qty, "mr": m_rate, "vq": v_qty, "vr": v_rate, "rm": item.Notes})
                 _upsert_customer_bill(conn, item.CustomerID, request.DeliveryDate.year, request.DeliveryDate.month)
@@ -488,9 +488,9 @@ def save_customer_month_bulk(customer_id: int, req: MonthGridBulkRequest):
                 sid = s_row.session_id if s_row else conn.execute(text("INSERT INTO delivery_sessions (delivery_date, session_type, session_status) VALUES (:d, :s, 'Pending') RETURNING session_id"), {"d": item.DeliveryDate, "s": session}).scalar_one()
                 q = Decimal(str(item.MilkQuantity or 0))
                 st = "Delivered" if q > 0 else "Undelivered"
-                old = conn.execute(text("SELECT detail_id FROM delivery_details WHERE session_id = :sid AND customer_id = :cid"), {"sid": sid, "cid": customer_id}).fetchone()
+                old = conn.execute(text("SELECT detail_id FROM delivery_details WHERE customer_id = :cid AND delivery_date = :dd AND session_type = :s"), {"cid": customer_id, "dd": item.DeliveryDate, "s": session}).fetchone()
                 if old:
-                    conn.execute(text("UPDATE delivery_details SET delivery_status=:st, milk_quantity=:mq WHERE detail_id=:did"), {"st": st, "mq": q, "did": old.detail_id})
+                    conn.execute(text("UPDATE delivery_details SET session_id=:sid, delivery_status=:st, milk_quantity=:mq, milk_rate=:mr WHERE detail_id=:did"), {"sid": sid, "st": st, "mq": q, "mr": mr, "did": old.detail_id})
                 else:
                     conn.execute(text("INSERT INTO delivery_details (session_id, customer_id, delivery_date, session_type, delivery_status, milk_quantity, milk_rate, venna_pusa_quantity, venna_pusa_rate, remarks) VALUES (:sid, :cid, :dd, :s, :st, :mq, :mr, 0, :vr, '')"), {"sid": sid, "cid": customer_id, "dd": item.DeliveryDate, "s": session, "st": st, "mq": q, "mr": mr, "vr": vr})
             for ym in {(item.DeliveryDate.year, item.DeliveryDate.month) for item in req.Days}:
@@ -518,7 +518,7 @@ def add_manual_delivery_entry(req: ManualDeliveryEntry):
 
             m_qty = Decimal("0") if req.DeliveryStatus == "Undelivered" else Decimal(str(req.MilkQuantity))
             v_qty = Decimal("0") if (req.DeliveryStatus == "Undelivered" or not req.VeenaPusaDelivered) else Decimal(str(req.VeenaPusaQuantity))
-            old = conn.execute(text("SELECT detail_id FROM delivery_details WHERE session_id = :sid AND customer_id = :cid"), {"sid": sid, "cid": req.CustomerID}).fetchone()
+            old = conn.execute(text("SELECT detail_id FROM delivery_details WHERE customer_id = :cid AND delivery_date = :dd AND session_type = :s"), {"cid": req.CustomerID, "dd": req.DeliveryDate, "s": session}).fetchone()
             if old:
                 conn.execute(text("UPDATE delivery_details SET delivery_status=:st, milk_quantity=:mq, venna_pusa_quantity=:vq, remarks=:rm WHERE detail_id=:did"), {"st": req.DeliveryStatus, "mq": m_qty, "vq": v_qty, "rm": req.Notes, "did": old.detail_id})
             else:
