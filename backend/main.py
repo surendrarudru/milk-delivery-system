@@ -341,6 +341,20 @@ def save_deliveries(request: DeliverySaveRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.put("/delivery/session/{delivery_date}/{session}/reopen")
+def reopen_delivery_session(delivery_date: date, session: str):
+    session = validate_session(session)
+    try:
+        with engine.begin() as conn:
+            res = conn.execute(text("SELECT session_id FROM delivery_sessions WHERE delivery_date = :d AND session_type = :s"), {"d": delivery_date, "s": session}).fetchone()
+            if not res:
+                conn.execute(text("INSERT INTO delivery_sessions (delivery_date, session_type, session_status) VALUES (:d, :s, 'Pending')"), {"d": delivery_date, "s": session})
+            else:
+                conn.execute(text("UPDATE delivery_sessions SET session_status = 'Pending' WHERE session_id = :sid"), {"sid": res.session_id})
+        return {"message": f"{session} session for {delivery_date} reopened!", "date": str(delivery_date), "session": session}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.put("/delivery/session/{delivery_date}/{session}/complete")
 def complete_delivery_session(delivery_date: date, session: str):
     session = validate_session(session)

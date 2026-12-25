@@ -146,6 +146,17 @@ export default function DeliveryEntry() {
     } catch (e) { setMessage(`Save failed: ${e.message}`) } finally { setSaving(false) }
   }
 
+  async function reopenSession() {
+    if (!window.confirm(`${session} (${deliveryDate}) మళ్ళీ Re-open చేసి ఎడిట్ చేయాలా?`)) return
+    setSaving(true)
+    try {
+      const res = await fetch(`${API_URL}/delivery/session/${deliveryDate}/${session}/reopen`, { method: 'PUT' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.detail || 'Reopen failed')
+      setCompleted(false)
+      setMessage(`${session} session reopened! Edit entries and click Complete Session to lock again.`)
+    } catch (e) { setMessage(`Reopen failed: ${e.message}`) } finally { setSaving(false) }
+  }
   async function completeSession() {
     if (completed) return
     const undeliveredList = customers.filter(c => deliveries[c.CustomerID]?.DeliveryStatus === 'Undelivered')
@@ -364,7 +375,14 @@ export default function DeliveryEntry() {
         </>
       )}
 
-      {completed && <div className="completed-notice">This delivery session is completed and locked.</div>}
+      {completed && (
+        <div className="completed-notice" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span>🔒 This delivery session is completed and locked.</span>
+          <button type="button" onClick={reopenSession} disabled={saving} style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#d97706', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>
+            🔓 Reopen Session for Re-Entry
+          </button>
+        </div>
+      )}
 
       {waModalList.length > 0 && (
         <div className="customer-modal-overlay" onClick={() => { setWaModalList([]); if (window._pendingQtyAlerts?.length) { setQtySentIds({}); setQtyModalList(window._pendingQtyAlerts); window._pendingQtyAlerts = null } }}>
