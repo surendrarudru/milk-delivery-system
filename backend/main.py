@@ -348,8 +348,9 @@ def complete_delivery_session(delivery_date: date, session: str):
         with engine.begin() as conn:
             res = conn.execute(text("SELECT session_id FROM delivery_sessions WHERE delivery_date = :d AND session_type = :s"), {"d": delivery_date, "s": session}).fetchone()
             if not res:
-                raise HTTPException(status_code=404, detail="Delivery session not found")
-            conn.execute(text("UPDATE delivery_sessions SET session_status = 'Completed' WHERE session_id = :sid"), {"sid": res.session_id})
+                conn.execute(text("INSERT INTO delivery_sessions (delivery_date, session_type, session_status) VALUES (:d, :s, 'Completed')"), {"d": delivery_date, "s": session})
+            else:
+                conn.execute(text("UPDATE delivery_sessions SET session_status = 'Completed' WHERE session_id = :sid"), {"sid": res.session_id})
         return {"message": "Delivery session completed successfully", "date": str(delivery_date), "session": session}
     except HTTPException:
         raise
