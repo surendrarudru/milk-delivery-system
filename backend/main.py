@@ -770,7 +770,7 @@ def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
     ed = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
     dt = conn.execute(text("""
         SELECT COALESCE(SUM(milk_quantity * milk_rate), 0) AS ma,
-               COALESCE(SUM(venna_pusa_quantity * venna_pusa_rate), 0) + COALESCE((SELECT SUM(amount) FROM ledger_entries le WHERE le.customer_id = delivery_details.customer_id AND le.category = 'VeenaPusa' AND le.entry_type = 'DEBIT' AND le.reference_id IS NULL AND le.entry_date >= :sd AND le.entry_date < :ed), 0) AS va
+               COALESCE(SUM(venna_pusa_quantity * venna_pusa_rate), 0) + COALESCE((SELECT SUM(amount) FROM ledger_entries le WHERE le.customer_id = :cid AND le.category = 'VeenaPusa' AND le.entry_type = 'DEBIT' AND le.reference_id IS NULL AND le.entry_date >= :sd AND le.entry_date < :ed), 0) AS va
         FROM delivery_details
         WHERE customer_id = :cid AND delivery_date >= :sd AND delivery_date < :ed
     """), {"cid": customer_id, "sd": sd, "ed": ed}).fetchone()
@@ -1196,7 +1196,7 @@ def get_reports_monthly_overview(year: int, month: int):
                        COALESCE(SUM(milk_quantity), 0) AS mq,
                        COALESCE(SUM(milk_quantity * milk_rate), 0) AS ma,
                        COALESCE(SUM(venna_pusa_quantity), 0) AS vq,
-                       COALESCE(SUM(venna_pusa_quantity * venna_pusa_rate), 0) + COALESCE((SELECT SUM(amount) FROM ledger_entries le WHERE le.customer_id = delivery_details.customer_id AND le.category = 'VeenaPusa' AND le.entry_type = 'DEBIT' AND le.reference_id IS NULL AND le.entry_date >= :sd AND le.entry_date < :ed), 0) AS va
+                       COALESCE(SUM(venna_pusa_quantity * venna_pusa_rate), 0) + COALESCE((SELECT SUM(amount) FROM ledger_entries le WHERE le.customer_id = :cid AND le.category = 'VeenaPusa' AND le.entry_type = 'DEBIT' AND le.reference_id IS NULL AND le.entry_date >= :sd AND le.entry_date < :ed), 0) AS va
                 FROM delivery_details
                 WHERE delivery_date >= :sd AND delivery_date < :ed
                 GROUP BY customer_id
