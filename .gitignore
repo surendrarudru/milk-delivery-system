@@ -5,3 +5,9 @@ node_modules/
 
 # Local delivery correction backups
 _backup_delivery_reopen_*/
+
+# Security & Backups
+*.xlsx
+*.xls
+*.bak*
+_backup_*/

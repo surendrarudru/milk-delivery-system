@@ -22,7 +22,7 @@ function drawRoundedRect(ctx, x, y, w, h, r, fill, stroke = null) {
 }
 
 function loadTemplateImg() {
-  const candidates = ['/bill-template.png', '/bill%20template.png', '/bill-template.png.png', '/bill-template.jpg']
+  const candidates = ['/bill-template.webp', '/bill%20template.png', '/bill-template.webp.png', '/bill-template.jpg']
   return new Promise(resolve => {
     let i = 0
     const tryNext = () => {

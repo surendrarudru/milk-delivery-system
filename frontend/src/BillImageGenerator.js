@@ -43,7 +43,7 @@ function drawRoundedRect(ctx, x, y, width, height, radius, fillColor, strokeColo
 function loadTemplateImage() {
   const base = (import.meta && import.meta.env && import.meta.env.BASE_URL) || '/'
   const cleanBase = base.endsWith('/') ? base : `${base}/`
-  const candidates = [`${cleanBase}bill-template.png`, '/bill-template.png', './bill-template.png']
+  const candidates = [`${cleanBase}bill-template.webp`, '/bill-template.webp', './bill-template.webp']
 
   return new Promise(resolve => {
     let idx = 0

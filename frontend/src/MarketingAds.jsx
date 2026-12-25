@@ -53,7 +53,7 @@ const getDiffDays = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a
 export default function MarketingAds() {
   const [customers, setCustomers] = useState([])
   const [loading, setLoading] = useState(false)
-  const [notice, setNotice] = useState('/veenapusa_poster.png')
+  const [notice, setNotice] = useState('/veenapusa_poster.webp')
   const [selectedDate, setSelectedDate] = useState(getTodayStr())
   const [selectedFestivalDate, setSelectedFestivalDate] = useState('AUTO')
   const [templateMode, setTemplateMode] = useState('AUTO')
