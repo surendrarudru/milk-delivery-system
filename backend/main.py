@@ -314,13 +314,13 @@ def save_deliveries(request: DeliverySaveRequest):
 
                 if ex.session_status == "Completed" and request.DeliveryDate.isoformat() in reopenable_dates:
                     conn.execute(
-                        text("UPDATE delivery_sessions SET session_status = 'Open' WHERE session_id = :sid"),
+                        text("UPDATE delivery_sessions SET session_status = 'Pending' WHERE session_id = :sid"),
                         {"sid": ex.session_id}
                     )
 
                 sid = ex.session_id
             else:
-                sid = conn.execute(text("INSERT INTO delivery_sessions (delivery_date, session_type, session_status) VALUES (:d, :s, 'Open') RETURNING session_id"), {"d": request.DeliveryDate, "s": session}).scalar_one()
+                sid = conn.execute(text("INSERT INTO delivery_sessions (delivery_date, session_type, session_status) VALUES (:d, :s, 'Pending') RETURNING session_id"), {"d": request.DeliveryDate, "s": session}).scalar_one()
 
             for item in request.Deliveries:
                 c = custs.get(item.CustomerID)
@@ -471,7 +471,7 @@ def save_customer_month_bulk(customer_id: int, req: MonthGridBulkRequest):
             mr, vr = Decimal(str(cust.milk_rate or 0)), Decimal(str(cust.venna_pusa_rate or 0))
             for item in req.Days:
                 s_row = conn.execute(text("SELECT session_id FROM delivery_sessions WHERE delivery_date = :d AND session_type = :s"), {"d": item.DeliveryDate, "s": session}).fetchone()
-                sid = s_row.session_id if s_row else conn.execute(text("INSERT INTO delivery_sessions (delivery_date, session_type, session_status) VALUES (:d, :s, 'Open') RETURNING session_id"), {"d": item.DeliveryDate, "s": session}).scalar_one()
+                sid = s_row.session_id if s_row else conn.execute(text("INSERT INTO delivery_sessions (delivery_date, session_type, session_status) VALUES (:d, :s, 'Pending') RETURNING session_id"), {"d": item.DeliveryDate, "s": session}).scalar_one()
                 q = Decimal(str(item.MilkQuantity or 0))
                 st = "Delivered" if q > 0 else "Undelivered"
                 old = conn.execute(text("SELECT detail_id FROM delivery_details WHERE session_id = :sid AND customer_id = :cid"), {"sid": sid, "cid": customer_id}).fetchone()
@@ -500,7 +500,7 @@ def add_manual_delivery_entry(req: ManualDeliveryEntry):
             if sess_row:
                 sid = sess_row.session_id
             else:
-                sid = conn.execute(text("INSERT INTO delivery_sessions (delivery_date, session_type, session_status) VALUES (:d, :s, 'Open') RETURNING session_id"), {"d": req.DeliveryDate, "s": session}).scalar_one()
+                sid = conn.execute(text("INSERT INTO delivery_sessions (delivery_date, session_type, session_status) VALUES (:d, :s, 'Pending') RETURNING session_id"), {"d": req.DeliveryDate, "s": session}).scalar_one()
 
             m_qty = Decimal("0") if req.DeliveryStatus == "Undelivered" else Decimal(str(req.MilkQuantity))
             v_qty = Decimal("0") if (req.DeliveryStatus == "Undelivered" or not req.VeenaPusaDelivered) else Decimal(str(req.VeenaPusaQuantity))
