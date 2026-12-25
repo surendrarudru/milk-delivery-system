@@ -60,5 +60,5 @@ export function getApiBaseUrl() {
   if (host === "localhost" || host === "127.0.0.1" || host.startsWith("192.168.")) {
     return `http://${host}:8000`;
   }
-  return "https://onrender.com";
+  return PROD_API_URL;
 }
