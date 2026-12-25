@@ -496,13 +496,15 @@ class AdminUserCreate(BaseModel):
 
 
 
-# --- Register Modular APIRouters ---
-from routers.customers import router as customers_router
-from routers.routes_delivery import router as routes_delivery_router
-from routers.billing import router as billing_router
-from routers.auth_admin import router as auth_admin_router
+if not getattr(app.state, "_routers_registered", False):
+    app.state._routers_registered = True
+    # --- Register Modular APIRouters ---
+    from routers.customers import router as customers_router
+    from routers.routes_delivery import router as routes_delivery_router
+    from routers.billing import router as billing_router
+    from routers.auth_admin import router as auth_admin_router
 
-app.include_router(customers_router)
-app.include_router(routes_delivery_router)
-app.include_router(billing_router)
-app.include_router(auth_admin_router)
+    app.include_router(customers_router)
+    app.include_router(routes_delivery_router)
+    app.include_router(billing_router)
+    app.include_router(auth_admin_router)
