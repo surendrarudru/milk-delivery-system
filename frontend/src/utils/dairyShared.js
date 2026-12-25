@@ -1,4 +1,4 @@
-﻿export const PROD_API_URL = 'https://' + 'milk-delivery-api-bn26' + '.onrender.com'
+export const PROD_API_URL = 'https://' + 'milk-delivery-api-bn26' + '.onrender.com'
 
 export function getApiUrl() {
   if (typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
@@ -10,8 +10,8 @@ export function getApiUrl() {
 export const API_URL = getApiUrl()
 
 export const TELUGU_MONTHS = [
-  'à°œà°¨à°µà°°à°¿', 'à°«à°¿à°¬à±à°°à°µà°°à°¿', 'à°®à°¾à°°à±à°šà°¿', 'à°à°ªà±à°°à°¿à°²à±', 'à°®à±‡', 'à°œà±‚à°¨à±',
-  'à°œà±‚à°²à±ˆ', 'à°†à°—à°¸à±à°Ÿà±', 'à°¸à±†à°ªà±à°Ÿà±†à°‚à°¬à°°à±', 'à°…à°•à±à°Ÿà±‹à°¬à°°à±', 'à°¨à°µà°‚à°¬à°°à±', 'à°¡à°¿à°¸à±†à°‚à°¬à°°à±'
+  'జనవరి', 'ఫిబ్రవరి', 'మార్చి', 'ఏప్రిల్', 'మే', 'జూన్',
+  'జూలై', 'ఆగస్టు', 'సెప్టెంబర్', 'అక్టోబర్', 'నవంబర్', 'డిసెంబర్'
 ]
 
 export const TELUGU_DAYS = ['à°†à°¦à°¿', 'à°¸à±‹à°®', 'à°®à°‚à°—à°³', 'à°¬à±à°§', 'à°—à±à°°à±', 'à°¶à±à°•à±à°°', 'à°¶à°¨à°¿']

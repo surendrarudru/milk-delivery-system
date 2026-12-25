@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { API_URL } from "./utils/dairyShared";
 
 export default function CustomerLedger({ customer }) {
@@ -24,7 +24,7 @@ export default function CustomerLedger({ customer }) {
     try {
       const [ledRes, billRes] = await Promise.all([
         fetch(`${API_URL}/customers/${cid}/ledger`),
-        fetch(`${API_URL}/monthly-bills`).catch(() => null),
+        fetch(`${API_URL}/billing/monthly-summary/${selYear}/${selMonth}`).catch(() => null),
       ]);
 
       if (!ledRes.ok) throw new Error(`HTTP ${ledRes.status}`);
