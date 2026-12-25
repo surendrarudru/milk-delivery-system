@@ -77,7 +77,7 @@ export default function DeliveryHistory({ customer }) {
     try {
       const Days = Object.entries(gridValues).map(([DeliveryDate, MilkQuantity]) => ({ DeliveryDate, MilkQuantity: Number(MilkQuantity || 0) }))
       const res = await fetch(`${API_URL}/customers/${customer.CustomerID}/delivery-month-bulk`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ Session: gridSession, Days })
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Token': (localStorage.getItem('milk_admin_token') || sessionStorage.getItem('milk_admin_token') || '') }, body: JSON.stringify({ Session: gridSession, Days })
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Month grid save failed')

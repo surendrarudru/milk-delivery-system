@@ -80,8 +80,7 @@ export default function DeliveryEntry() {
         })
 
         setDeliveries(updated)
-        const isDone = deliveryData.SessionStatus === 'Completed' &&
-          !reopenableCompletedDates.has(deliveryDate)
+        const isDone = deliveryData.SessionStatus === 'Completed'
         setCompleted(isDone)
         if (deliveryData.DeliveryBoyID) setDeliveryBoyID(String(deliveryData.DeliveryBoyID))
         setMessage(isDone ? `${session} session completed (Read-only).` : deliveryData.Deliveries?.length ? 'Existing delivery records loaded.' : 'Tap Delivered / Undelivered or use − / + (0.25L).')
