@@ -1,4 +1,4 @@
-﻿import logging
+import logging
 from fastapi import FastAPI, Query, HTTPException, BackgroundTasks, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -307,8 +307,17 @@ def save_deliveries(request: DeliverySaveRequest):
             custs = {r.customer_id: r for r in conn.execute(text("SELECT customer_id, milk_rate, venna_pusa_rate FROM customers")).fetchall()}
             ex = conn.execute(text("SELECT session_id, session_status FROM delivery_sessions WHERE delivery_date = :d AND session_type = :s"), {"d": request.DeliveryDate, "s": session}).fetchone()
             if ex:
-                if ex.session_status == "Completed":
+                reopenable_dates = {"2026-12-23", "2026-12-24", "2026-12-25"}
+
+                if ex.session_status == "Completed" and request.DeliveryDate.isoformat() not in reopenable_dates:
                     raise HTTPException(status_code=400, detail="This delivery session is already completed")
+
+                if ex.session_status == "Completed" and request.DeliveryDate.isoformat() in reopenable_dates:
+                    conn.execute(
+                        text("UPDATE delivery_sessions SET session_status = 'Open' WHERE session_id = :sid"),
+                        {"sid": ex.session_id}
+                    )
+
                 sid = ex.session_id
             else:
                 sid = conn.execute(text("INSERT INTO delivery_sessions (delivery_date, session_type, session_status) VALUES (:d, :s, 'Open') RETURNING session_id"), {"d": request.DeliveryDate, "s": session}).scalar_one()

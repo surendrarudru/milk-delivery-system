@@ -5,6 +5,11 @@ import './DeliveryEntry.css'
 
 export default function DeliveryEntry() {
   const today = new Date().toLocaleDateString('en-CA')
+  const reopenableCompletedDates = new Set([
+    '2026-12-23',
+    '2026-12-24',
+    '2026-12-25'
+  ])
 
   const [deliveryDate, setDeliveryDate] = useState(today)
   const [session, setSession] = useState('Morning')
@@ -75,7 +80,8 @@ export default function DeliveryEntry() {
         })
 
         setDeliveries(updated)
-        const isDone = deliveryData.SessionStatus === 'Completed'
+        const isDone = deliveryData.SessionStatus === 'Completed' &&
+          !reopenableCompletedDates.has(deliveryDate)
         setCompleted(isDone)
         if (deliveryData.DeliveryBoyID) setDeliveryBoyID(String(deliveryData.DeliveryBoyID))
         setMessage(isDone ? `${session} session completed (Read-only).` : deliveryData.Deliveries?.length ? 'Existing delivery records loaded.' : 'Tap Delivered / Undelivered or use − / + (0.25L).')
