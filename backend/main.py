@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 from fastapi import FastAPI, Query, HTTPException, BackgroundTasks, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -768,7 +768,7 @@ def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
           AND LOWER(COALESCE(description, '')) NOT LIKE '%bill for%'
           AND entry_date >= :sd AND entry_date < :ed
     """), {"cid": customer_id, "sd": sd, "ed": ed}).scalar_one()
-    ma, va = Decimal(str(dt.ma)), Decimal(str(dt.va)) + Decimal(str(vp_addon or 0))
+    ma, va = Decimal(str(dt.ma)), Decimal(str(dt.va))
 
     ex = conn.execute(text("""
         SELECT bill_id, bill_status
@@ -1308,9 +1308,9 @@ def describe_audit_action(method: str, path: str, body: dict):
     if path.endswith("/delivery-month-bulk"):
         return "Daily Delivery", f"Bulk month grid update ({body.get('Session', '')}) for Customer ID #{path.split('/')[-2]}"
     if path == "/addons/veenapusa":
-        return "Add-on Bill", f"Added Veena Pusa bill â‚¹{body.get('Amount', 0)} for Customer ID #{body.get('CustomerID')}"
+        return "Add-on Bill", f"Added Veena Pusa bill Ã¢â€šÂ¹{body.get('Amount', 0)} for Customer ID #{body.get('CustomerID')}"
     if path == "/payments":
-        return "Payments", f"Recorded â‚¹{body.get('TotalAmount', 0)} ({body.get('PaymentMode', 'Cash')}) for Customer ID #{body.get('CustomerID')}"
+        return "Payments", f"Recorded Ã¢â€šÂ¹{body.get('TotalAmount', 0)} ({body.get('PaymentMode', 'Cash')}) for Customer ID #{body.get('CustomerID')}"
     if path.startswith("/billing/generate-all/"):
         parts = path.split("/")
         return "Monthly Bills", f"Generated all bills for {parts[-1]}/{parts[-2]}"
@@ -1350,7 +1350,7 @@ async def admin_security_and_audit_middleware(request: Request, call_next):
         if path == "/auth/admin-login":
             pass
         elif not user:
-            return JSONResponse(status_code=401, content={"detail": "Admin or User PIN login required to modify records."})
+            return JSONResponse(status_code=401, content={"detail": "Admin or User PIN login required to modify records."}, headers={"Access-Control-Allow-Origin": "*"})
 
     if method in ["POST", "PUT", "DELETE"] and user and user.get("r") == "User":
         allowed_user_writes = (
@@ -1361,7 +1361,7 @@ async def admin_security_and_audit_middleware(request: Request, call_next):
             or path.startswith("/delivery/correction/")
         )
         if not allowed_user_writes:
-            return JSONResponse(status_code=403, content={"detail": "Restricted: Only Admin can edit rates, bills, or settings."})
+            return JSONResponse(status_code=403, content={"detail": "Restricted: Only Admin can edit rates, bills, or settings."}, headers={"Access-Control-Allow-Origin": "*"})
 
     raw_body = b""
     body_dict = {}
@@ -1470,10 +1470,7 @@ def get_partner_dashboard(today_str: Optional[str] = None):
         with engine.begin() as conn:
             active_cnt = conn.execute(text("SELECT COUNT(*) FROM customers WHERE COALESCE(is_active, TRUE) = TRUE")).scalar() or 0
             del_rows = conn.execute(text("""
-                SELECT session_id, delivery_status, COALESCE(SUM(milk_quantity), 0) AS total_l, COUNT(DISTINCT customer_id) AS cnt
-                FROM delivery_details
-                WHERE delivery_date = :td
-                GROUP BY session_id, delivery_status
+                SELECT session_type, delivery_status, COALESCE(SUM(milk_quantity), 0) AS total_l, COUNT(DISTINCT customer_id) AS cnt FROM delivery_details WHERE delivery_date = :td GROUP BY session_type, delivery_status
             """), {"td": today_ist}).fetchall()
             pay_rows = conn.execute(text("""
                 SELECT cp.*, c.customer_code, c.customer_name, c.reference_name
@@ -1486,14 +1483,13 @@ def get_partner_dashboard(today_str: Optional[str] = None):
         morn_l, morn_c, morn_pend = 0.0, 0, 0
         eve_l, eve_c, eve_pend = 0.0, 0, 0
         for dr in del_rows:
-            sid = int(dr.session_id or 0)
-            st = str(dr.delivery_status or "")
-            if sid == 1:
+            stype = str(dr.session_type or '').capitalize(); st = str(dr.delivery_status or '')
+            if stype == 'Morning':
                 if st == "Delivered":
                     morn_l, morn_c = float(dr.total_l), int(dr.cnt)
                 else:
                     morn_pend += int(dr.cnt)
-            elif sid == 2:
+            elif stype == "Evening":
                 if st == "Delivered":
                     eve_l, eve_c = float(dr.total_l), int(dr.cnt)
                 else:
@@ -1575,5 +1571,7 @@ def tts_telugu(q: str = Query(..., min_length=1, max_length=500)):
         return StreamingResponse(buf, media_type="audio/mpeg", headers={"Cache-Control": "no-cache"})
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"TTS failed: {e}")
+
+
 
 
