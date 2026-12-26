@@ -2,7 +2,6 @@ import { safeStorage } from './utils/dairyShared'
 import { useEffect, useMemo, useState } from 'react'
 import './CustomerMaster.css'
 
-const isLocal = window.location.hostname === 'localhost' || window.location.hostname.startsWith('192.168.')
 import { API_URL } from './utils/dairyShared'
 const STORAGE_KEY = 'milk_manager_veenapusa_ads_sent'
 const POSTER_STORAGE_KEY = 'milk_manager_template_posters_v2'
