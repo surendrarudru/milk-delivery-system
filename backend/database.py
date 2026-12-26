@@ -1,4 +1,5 @@
-import os, re
+﻿import os, re
+from urllib.parse import unquote
 from sqlalchemy import create_engine, URL
 from sqlalchemy.orm import sessionmaker, declarative_base
 from sqlalchemy.pool import NullPool
@@ -10,8 +11,8 @@ if db_url:
     if m:
         pg_url = URL.create(
             drivername="postgresql",
-            username=m.group(1),
-            password=m.group(2),
+            username=unquote(m.group(1)),
+            password=unquote(m.group(2)),
             host="aws-0-ap-south-1.pooler.supabase.com",
             port=6543,
             database="postgres",
