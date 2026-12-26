@@ -270,8 +270,8 @@ export default function MarketingAds() {
     <div className="customer-master" style={{ textAlign: 'left' }}>
       <div style={{ background: "linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)", borderBottom: "4px solid #f2c811", color: "#fff" }} className="customer-master-header rounded-xl shadow-md">
         <div>
-          <h2>Veenapusa Ads & Festival Wishes</h2>
-          <p>Hindu, Christian & Muslim Calendar • Template Posters • One-Tap 10s Auto-Send (No Price)</p>
+          <h2 style={{ color: "#ffffff", margin: 0 }}>Veenapusa Ads & Festival Wishes</h2>
+          <p style={{ color: "#bae6fd", margin: "4px 0 0" }}>Hindu, Christian & Muslim Calendar • Template Posters • One-Tap 10s Auto-Send (No Price)</p>
         </div>
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
           <span className="admin-badge">{syncStatus}</span>
