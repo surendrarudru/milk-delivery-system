@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import './CustomerMaster.css'
 
 const isLocal = window.location.hostname === 'localhost' || window.location.hostname.startsWith('192.168.')
-const API_URL = import.meta.env.VITE_API_URL || (isLocal ? 'http://' + window.location.hostname + ':8000' : 'https://milk-delivery-api-bn26.onrender.com')
+import { API_URL } from './utils/dairyShared'
 const STORAGE_KEY = 'milk_manager_veenapusa_ads_sent'
 const POSTER_STORAGE_KEY = 'milk_manager_template_posters_v2'
 
@@ -268,7 +268,7 @@ export default function MarketingAds() {
 
   return (
     <div className="customer-master" style={{ textAlign: 'left' }}>
-      <div className="customer-master-header">
+      <div style={{ background: "linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)", borderBottom: "4px solid #f2c811", color: "#fff" }} className="customer-master-header rounded-xl shadow-md">
         <div>
           <h2>Veenapusa Ads & Festival Wishes</h2>
           <p>Hindu, Christian & Muslim Calendar • Template Posters • One-Tap 10s Auto-Send (No Price)</p>
