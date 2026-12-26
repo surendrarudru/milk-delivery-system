@@ -63,7 +63,7 @@ export default function Reports({ onNavigate }) {
         )
       }
 
-      const [sumRes, mRes, eRes, billRes, ovRes, trRes, ...sessionResults] = await Promise.all([
+      const [sumRes, mRes, eRes, billRes, ovRes, trRes, payRes, ...sessionResults] = await Promise.all([
         fetch(`${API_URL}/customers-summary`),
         fetch(`${API_URL}/routes/morning`),
         fetch(`${API_URL}/routes/evening`),
@@ -140,6 +140,18 @@ export default function Reports({ onNavigate }) {
       setDailyPulse(pulse)
 
       if (trRes && trRes.ok) { const td = await trRes.json(); setTrendsData(Array.isArray(td) ? td : []) }
+      const payJson = payRes && payRes.ok ? await payRes.json() : []
+      const monthPrefixStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`
+      const perCustPay = {}
+      if (Array.isArray(payJson)) {
+        payJson.forEach((p) => {
+          const dt = String(p.PaymentDate || p.Date || p.CreatedAt || '')
+          if (dt.startsWith(monthPrefixStr)) {
+            const cid = Number(p.CustomerID)
+            if (cid) perCustPay[cid] = (perCustPay[cid] || 0) + Number(p.Amount || p.AmountPaid || 0)
+          }
+        })
+      }
       const billJson = billRes.ok ? await billRes.json() : {}
       const ovJson = ovRes.ok ? await ovRes.json() : []
       const bRows = Array.isArray(billJson?.Rows) ? billJson.Rows : []
@@ -161,7 +173,7 @@ export default function Reports({ onNavigate }) {
             const billQty = Number(x.Bill?.MilkQuantity || 0)
             const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? ov.MilkLitres ?? perCustMilk[cid] ?? 0)
             const billPaid = Number(x.Bill?.AmountPaid || 0)
-            const ovPaid = Number(ov.AmountPaid || 0)
+            const ovPaid = Number(ov.AmountPaid || perCustPay[cid] || 0)
             const vpTotal = Number(x.Bill?.VeenaPusaTotal ?? ov.VeenaPusaTotal ?? 0)
             const vpQty = computeVpQty(cid, x.Bill?.VeenaPusaQuantity ?? ov.VeenaPusaQuantity, vpTotal)
             return {
@@ -171,9 +183,10 @@ export default function Reports({ onNavigate }) {
               MilkQuantity: billQty > 0 ? billQty : ovQty,
               MilkTotal: Number(x.Bill?.MilkTotal || 0),
               VeenaPusaQty: vpQty,
+              AmountPaid: Number(o.AmountPaid || perCustPay[cid] || 0),
               VeenaPusaTotal: vpTotal,
               PreviousDue: Number(x.Bill?.PreviousDue ?? ov.PreviousDue ?? 0),
-              AmountPaid: billPaid > 0 ? billPaid : ovPaid,
+              AmountPaid: billPaid > 0 ? billPaid : (ovPaid > 0 ? ovPaid : (perCustPay[cid] || 0)),
               BillStatus: x.Bill?.BillStatus || ov.BillStatus || '',
             }
           })
@@ -190,6 +203,7 @@ export default function Reports({ onNavigate }) {
               ...o,
               MilkQuantity: ovQty,
               VeenaPusaQty: vpQty,
+              AmountPaid: Number(o.AmountPaid || perCustPay[cid] || 0),
               VeenaPusaTotal: vpTotal,
             }
           })
@@ -477,7 +491,7 @@ export default function Reports({ onNavigate }) {
                   {isFinalized ? 'FINALIZED' : 'DRAFT BILL'}
                 </span>
               </div>
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight mt-0.5">
+              <h1 style={{ color: '#ffffff', margin: '2px 0 0' }} className="text-lg sm:text-xl font-bold tracking-tight">
                 Milk &amp; Vennapusa Executive Dashboard
               </h1>
             </div>
@@ -1017,7 +1031,7 @@ export default function Reports({ onNavigate }) {
         >
           <div className="bg-slate-900 text-white px-4 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b-2 border-[#f2c811]">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-bold tracking-tight">Customer &amp; Vennapusa Ledger Matrix</h2>
+              <h2 style={{ color: '#ffffff', margin: 0 }} className="text-sm font-bold tracking-tight">Customer &amp; Vennapusa Ledger Matrix</h2>
               <span className="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-[11px] font-bold">
                 {filteredLedger.length} Accounts
               </span>
