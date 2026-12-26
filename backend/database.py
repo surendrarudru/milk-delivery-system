@@ -1,4 +1,4 @@
-import os
+import os, re
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 from sqlalchemy.pool import NullPool
@@ -9,6 +9,7 @@ if db_url.startswith("postgres://"):
 
 if db_url:
     clean_url = db_url.split("?")[0]
+    clean_url = re.sub(r":/(?=[A-Za-z0-9_])", ":6543/", clean_url)
     engine = create_engine(
         clean_url,
         connect_args={"sslmode": "require"},
