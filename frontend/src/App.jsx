@@ -213,37 +213,19 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {drawer && <div className="mobile-drawer-backdrop" onClick={() => setDrawer(false)} />}
-      <aside className={`app-sidebar ${drawer ? 'open' : ''}`}>
-        <div className="sidebar-brand">
-          <div className="brand-title-row">
-            <span className="brand-logo">🥛</span>
-            <div><h2>Milk Manager</h2><p>Delivery System</p></div>
-          </div>
-          <button className="mobile-close-btn" onClick={() => setDrawer(false)}>✕</button>
-        </div>
-        <nav className="sidebar-nav">
-          {visibleMenu.map(([id, label, icon]) => (
-            <button key={id} className={`sidebar-nav-btn ${tab === id ? 'active' : ''}`} onClick={() => go(id)}>
-              <span className="nav-icon">{icon}</span><span>{label}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-footer">
-          <div className={`connection-pill ${online ? 'online' : 'offline'}`}>
-            <span className="status-dot" />{online ? 'Server Connected' : 'Server Offline'}
-          </div>
-        </div>
-      </aside>
 
       <div className="app-main-wrapper">
         <header className="app-topbar">
           <div className="topbar-left">
-            <button className="hamburger-btn" onClick={() => setDrawer(true)}>☰</button>
-            <div><h1 className="topbar-title">{currentTitle}</h1></div>
+            <div className="topbar-brand-pill" onClick={() => go('dashboard')} style={{ cursor: 'pointer' }}>
+              <span className="topbar-brand-icon">🥛</span>
+              <span className="topbar-brand-name">Milk Manager</span>
+            </div>
+            <span className="topbar-divider">/</span>
+            <h1 className="topbar-title">{currentTitle}</h1>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span className="admin-badge">{role === 'Admin' ? '🛡️ Admin' : '👤 User'}</span>
+            <span className={`topbar-conn-pill ${online ? "online" : "offline"}`}><span className="status-dot" />{online ? "Connected" : "Offline"}</span><span className="admin-badge">{role === 'Admin' ? '🛡️ Admin' : '👤 User'}</span>
             <button type="button" onClick={logoutAdmin} style={{ padding: '6px 12px', borderRadius: '20px', border: '1px solid #cbd5e1', background: '#fff', color: '#b91c1c', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>
               Exit to Co-Owner View
             </button>
@@ -295,10 +277,11 @@ export default function App() {
         </ErrorBoundary></main>
       </div>
 
-      <nav className="mobile-bottom-nav">
-        {bottomTabs.map(([id, label, icon]) => (
-          <button key={id} className={`bottom-nav-btn ${tab === id ? 'active' : ''}`} onClick={() => go(id)}>
-            <span className="bottom-nav-icon">{icon}</span><span className="bottom-nav-text">{label}</span>
+      <nav className="mobile-bottom-nav" aria-label="Primary Tab Navigation">
+        {visibleMenu.map(([id, label, icon]) => (
+          <button key={id} type="button" className={`bottom-nav-btn ${tab === id ? 'active' : ''}`} onClick={() => go(id)}>
+            <span className="bottom-nav-icon">{icon}</span>
+            <span className="bottom-nav-text">{label}</span>
           </button>
         ))}
       </nav>
