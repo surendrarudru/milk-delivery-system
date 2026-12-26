@@ -23,19 +23,36 @@ export default function Reports({ onNavigate }) {
     setLoading(true)
     try {
       const mCount = Math.max(1, (year - 2026) * 12 + (month - 10) + 1)
-      const [sumRes, mRes, eRes, billRes, ovRes, trRes, vpRes, delMonthRes, delRes] = await Promise.all([
+      const daysInMonth = new Date(year, month, 0).getDate()
+      const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
+
+      // Build parallel requests for every day's Morning & Evening delivery sessions
+      const dayReqs = []
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ds = `${monthPrefix}-${String(d).padStart(2, '0')}`
+        dayReqs.push(
+          fetch(`${API_URL}/delivery/session/${ds}/Morning`).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`${API_URL}/delivery/session/${ds}/Evening`).then(r => r.ok ? r.json() : null).catch(() => null)
+        )
+      }
+
+      const [sumRes, mRes, eRes, billRes, ovRes, trRes, ...sessionResults] = await Promise.all([
         fetch(`${API_URL}/customers-summary`),
         fetch(`${API_URL}/routes/morning`),
         fetch(`${API_URL}/routes/evening`),
         fetch(`${API_URL}/billing/monthly-summary/${year}/${month}`),
         fetch(`${API_URL}/reports/monthly-overview/${year}/${month}`),
         fetch(`${API_URL}/reports/trends?year=${year}&month=${month}&months=${mCount}`),
-        fetch(`${API_URL}/veenapusa?year=${year}&month=${month}`).catch(() => ({ ok: false })),
-        fetch(`${API_URL}/deliveries/monthly/${year}/${month}`).catch(() => ({ ok: false })),
-        fetch(`${API_URL}/deliveries?year=${year}&month=${month}`).catch(() => ({ ok: false }))
+        ...dayReqs
       ])
 
-      if (sumRes.ok) setCustomers(await sumRes.json())
+      const custList = sumRes.ok ? await sumRes.json() : []
+      setCustomers(Array.isArray(custList) ? custList : [])
+      const rateMap = {}
+      if (Array.isArray(custList)) {
+        custList.forEach(c => { rateMap[Number(c.CustomerID)] = Number(c.VennaPusaRate || 1000) })
+      }
+
       if (mRes.ok) {
         const mList = await mRes.json()
         setMorningIds(new Set((Array.isArray(mList) ? mList : []).map(x => Number(x.CustomerID))))
@@ -45,46 +62,55 @@ export default function Reports({ onNavigate }) {
         setEveningIds(new Set((Array.isArray(eList) ? eList : []).map(x => Number(x.CustomerID))))
       }
 
-      const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
-
-      // 1. Daily Milk Delivery Pulse (Day 1..31)
-      const dayMap = {}
-      const perCustMilkFromDel = {}
-      const dRaw = (delMonthRes && delMonthRes.ok) ? await delMonthRes.json() : ((delRes && delRes.ok) ? await delRes.json() : [])
-      const dList = Array.isArray(dRaw) ? dRaw : (Array.isArray(dRaw?.Deliveries) ? dRaw.Deliveries : (Array.isArray(dRaw?.Rows) ? dRaw.Rows : []))
-      dList.forEach(d => {
-        const dStr = String(d.DeliveryDate || d.Date || '')
-        if (dStr && !dStr.startsWith(monthPrefix)) return
-        const dayNum = Number(d.Day || (dStr.length >= 10 ? dStr.slice(8, 10) : 0))
-        const mQty = Number(d.MorningQuantity ?? d.MorningLitres ?? d.Morning ?? 0)
-        const eQty = Number(d.EveningQuantity ?? d.EveningLitres ?? d.Evening ?? 0)
-        const totQty = (mQty + eQty) > 0 ? (mQty + eQty) : Number(d.Quantity ?? d.Litres ?? d.TotalQuantity ?? d.TotalLitres ?? 0)
-        if (dayNum >= 1 && dayNum <= 31) {
-          if (!dayMap[dayNum]) dayMap[dayNum] = { day: dayNum, morning: 0, evening: 0, total: 0 }
-          dayMap[dayNum].morning += mQty
-          dayMap[dayNum].evening += eQty
-          dayMap[dayNum].total += totQty
+      // Build Daily Milk Delivery Pulse (Day 1..daysInMonth) from /delivery/session/{date}/Morning|Evening
+      const pulse = []
+      const perCustMilkFromSessions = {}
+      const perCustVpQtyFromSessions = {}
+      for (let d = 1; d <= daysInMonth; d++) {
+        const mData = sessionResults[(d - 1) * 2]
+        const eData = sessionResults[(d - 1) * 2 + 1]
+        let mSum = 0
+        let eSum = 0
+        if (Array.isArray(mData?.Deliveries)) {
+          mData.Deliveries.forEach(item => {
+            if (item.DeliveryStatus === 'Delivered') {
+              const q = Number(item.MilkQuantity || 0)
+              mSum += q
+              const cid = Number(item.CustomerID)
+              if (cid) {
+                perCustMilkFromSessions[cid] = (perCustMilkFromSessions[cid] || 0) + q
+                if (item.VeenaPusaDelivered) {
+                  perCustVpQtyFromSessions[cid] = (perCustVpQtyFromSessions[cid] || 0) + Number(item.VeenaPusaQuantity || 0)
+                }
+              }
+            }
+          })
         }
-        const cid = Number(d.CustomerID)
-        if (cid) perCustMilkFromDel[cid] = (perCustMilkFromDel[cid] || 0) + totQty
-      })
-      setDailySeries(Object.values(dayMap).sort((a, b) => a.day - b.day))
-
-      // Vennapusa entries
-      const vpMap = {}
-      if (vpRes && vpRes.ok) {
-        const vpList = await vpRes.json()
-        if (Array.isArray(vpList)) {
-          vpList.forEach(item => {
-            const dStr = String(item.DeliveryDate || item.Date || '')
-            if (dStr && !dStr.startsWith(monthPrefix)) return
-            const cid = Number(item.CustomerID)
-            if (!vpMap[cid]) vpMap[cid] = { qty: 0, total: 0 }
-            vpMap[cid].qty += Number(item.Quantity ?? item.VeenaPusaQuantity ?? item.VennapusaQuantity ?? item.QuantityKg ?? item.WeightKg ?? item.Weight ?? item.Kg ?? 0)
-            vpMap[cid].total += Number(item.TotalAmount ?? item.Amount ?? 0)
+        if (Array.isArray(eData?.Deliveries)) {
+          eData.Deliveries.forEach(item => {
+            if (item.DeliveryStatus === 'Delivered') {
+              const q = Number(item.MilkQuantity || 0)
+              eSum += q
+              const cid = Number(item.CustomerID)
+              if (cid) {
+                perCustMilkFromSessions[cid] = (perCustMilkFromSessions[cid] || 0) + q
+                if (item.VeenaPusaDelivered) {
+                  perCustVpQtyFromSessions[cid] = (perCustVpQtyFromSessions[cid] || 0) + Number(item.VeenaPusaQuantity || 0)
+                }
+              }
+            }
+          })
+        }
+        if (mSum > 0 || eSum > 0) {
+          pulse.push({
+            day: d,
+            morning: Math.round(mSum * 100) / 100,
+            evening: Math.round(eSum * 100) / 100,
+            total: Math.round((mSum + eSum) * 100) / 100
           })
         }
       }
+      setDailySeries(pulse)
 
       const billJson = billRes.ok ? await billRes.json() : {}
       const ovJson = ovRes.ok ? await ovRes.json() : []
@@ -92,16 +118,23 @@ export default function Reports({ onNavigate }) {
       const ovMap = {}
       if (Array.isArray(ovJson)) ovJson.forEach(o => { ovMap[o.CustomerID] = o })
 
+      const computeVpQty = (cid, rawQty, vpTotal) => {
+        const q = Number(rawQty || 0) || Number(perCustVpQtyFromSessions[cid] || 0)
+        if (q > 0) return q
+        const rate = rateMap[cid] || 1000
+        return vpTotal > 0 && rate > 0 ? Math.round((vpTotal / rate) * 100) / 100 : 0
+      }
+
       if (bRows.some(x => x.Bill)) {
         setMonthlyRows(bRows.map(x => {
+          const cid = Number(x.CustomerID)
           const ov = ovMap[x.CustomerID] || {}
-          const vp = vpMap[Number(x.CustomerID)] || { qty: 0, total: 0 }
           const billQty = Number(x.Bill?.MilkQuantity || 0)
-          const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? ov.MilkLitres ?? perCustMilkFromDel[Number(x.CustomerID)] ?? 0)
+          const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? ov.MilkLitres ?? perCustMilkFromSessions[cid] ?? 0)
           const billPaid = Number(x.Bill?.AmountPaid || 0)
           const ovPaid = Number(ov.AmountPaid || 0)
-          const vpQty = Number(x.Bill?.VeenaPusaQuantity ?? ov.VeenaPusaQuantity ?? vp.qty ?? 0)
-          const vpTotal = Number(x.Bill?.VeenaPusaTotal ?? ov.VeenaPusaTotal ?? vp.total ?? 0)
+          const vpTotal = Number(x.Bill?.VeenaPusaTotal ?? ov.VeenaPusaTotal ?? 0)
+          const vpQty = computeVpQty(cid, x.Bill?.VeenaPusaQuantity ?? ov.VeenaPusaQuantity, vpTotal)
           return {
             CustomerID: x.CustomerID,
             CustomerCode: x.CustomerCode,
@@ -118,32 +151,21 @@ export default function Reports({ onNavigate }) {
         }))
       } else {
         const baseList = Array.isArray(ovJson) ? ovJson : []
-        const seen = new Set(baseList.map(o => Number(o.CustomerID)))
-        const combined = baseList.map(o => {
-          const vp = vpMap[Number(o.CustomerID)] || { qty: 0, total: 0 }
-          const ovQty = Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? o.MilkLitres ?? perCustMilkFromDel[Number(o.CustomerID)] ?? 0)
+        setMonthlyRows(baseList.map(o => {
+          const cid = Number(o.CustomerID)
+          const ovQty = Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? o.MilkLitres ?? perCustMilkFromSessions[cid] ?? 0)
+          const vpTotal = Number(o.VeenaPusaTotal ?? 0)
+          const vpQty = computeVpQty(cid, o.VeenaPusaQuantity, vpTotal)
           return {
             ...o,
             MilkQuantity: ovQty,
-            VeenaPusaQty: Number(o.VeenaPusaQuantity ?? vp.qty ?? 0),
-            VeenaPusaTotal: Number(o.VeenaPusaTotal ?? vp.total ?? 0),
+            VeenaPusaQty: vpQty,
+            VeenaPusaTotal: vpTotal,
             BillObj: null
           }
-        })
-        Object.keys(vpMap).forEach(cidStr => {
-          const cid = Number(cidStr)
-          if (!seen.has(cid)) {
-            combined.push({
-              CustomerID: cid,
-              MilkQuantity: perCustMilkFromDel[cid] || 0,
-              VeenaPusaQty: vpMap[cid].qty,
-              VeenaPusaTotal: vpMap[cid].total,
-              BillObj: null
-            })
-          }
-        })
-        setMonthlyRows(combined)
+        }))
       }
+
       if (trRes.ok) {
         const td = await trRes.json()
         setTrendsData(Array.isArray(td) ? td : [])
@@ -193,8 +215,10 @@ export default function Reports({ onNavigate }) {
       const r = mMap[cid] || {}
       const shift = resolveShift(cid)
       const milkQty = Number(r.MilkQuantity ?? r.TotalLitres ?? 0)
-      const vpQty = Number(r.VeenaPusaQty ?? r.VeenaPusaQuantity ?? 0)
       const vpTotal = Number(r.VeenaPusaTotal ?? 0)
+      const rate = Number(c.VennaPusaRate || 1000)
+      const rawVpQty = Number(r.VeenaPusaQty ?? r.VeenaPusaQuantity ?? 0)
+      const vpQty = rawVpQty > 0 ? rawVpQty : (vpTotal > 0 && rate > 0 ? Math.round((vpTotal / rate) * 100) / 100 : 0)
       const monthBill = (Number(r.MilkTotal ?? 0) + vpTotal) || Number(r.CurrentMonthBill ?? 0)
       const oldDue = Number(r.PreviousDue ?? 0)
       const paidAmt = Number(r.AmountPaid ?? 0)
@@ -408,7 +432,7 @@ export default function Reports({ onNavigate }) {
         </div>
 
         <div
-          onClick={() => onNavigate && onNavigate('veenapusa')}
+          onClick={() => onNavigate && onNavigate('payments')}
           title="Open Vennapusa Sales & Entries"
           style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #fde68a', borderLeft: '4px solid #d97706', boxShadow: '0 2px 8px rgba(217,119,6,0.06)' }}
         >
@@ -416,7 +440,7 @@ export default function Reports({ onNavigate }) {
             <span>Vennapusa</span>
             <span style={{ color: '#d97706' }}>Entry &rarr;</span>
           </div>
-          <div style={{ fontSize: '23px', fontWeight: 900, color: '#b45309', marginTop: '4px' }}>{totals.vpQty.toFixed(1)} Kg</div>
+          <div style={{ fontSize: '23px', fontWeight: 900, color: '#b45309', marginTop: '4px' }}>{totals.vpQty.toFixed(2)} Kg</div>
           <div style={{ fontSize: '11.5px', color: '#d97706', fontWeight: 700, marginTop: '2px' }}>&#8377;{totals.vpTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({totals.vpCustomers} buyers)</div>
         </div>
 
@@ -515,29 +539,27 @@ export default function Reports({ onNavigate }) {
               <span style={{ color: '#f59e0b' }}>&#9679; PM</span>
             </div>
           </div>
-          {dailySeries.length === 0 ? (
+          {loading ? (
+            <div style={{ padding: '44px 12px', textAlign: 'center', color: '#64748b', fontWeight: 700, background: '#f8fafc', borderRadius: '10px', fontSize: '13px' }}>
+              Loading daily delivery pulse...
+            </div>
+          ) : dailySeries.length === 0 ? (
             <div style={{ padding: '44px 12px', textAlign: 'center', color: '#64748b', fontWeight: 700, background: '#f8fafc', borderRadius: '10px', fontSize: '13px' }}>
               No day-wise delivery records found for {monthNames[month - 1]} {year}.
             </div>
           ) : (() => {
             const maxDay = Math.max(10, ...dailySeries.map(d => d.total))
             return (
-              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', height: '195px', padding: '12px 8px 6px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9', overflowX: 'auto' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', height: '195px', padding: '16px 8px 6px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9', overflowX: 'auto' }}>
                 {dailySeries.map(d => {
-                  const amH = Math.round((d.morning / maxDay) * 145)
-                  const pmH = Math.round((d.evening / maxDay) * 145)
-                  const fallbackH = (amH + pmH) === 0 ? Math.max(6, Math.round((d.total / maxDay) * 145)) : 0
+                  const amH = Math.round((d.morning / maxDay) * 135)
+                  const pmH = Math.round((d.evening / maxDay) * 135)
                   return (
-                    <div key={d.day} style={{ flex: '1 0 18px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }} title={`Day ${d.day}: Total ${d.total.toFixed(1)}L (AM: ${d.morning.toFixed(1)}L, PM: ${d.evening.toFixed(1)}L)`}>
-                      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', height: '152px', width: '12px', borderRadius: '3px', overflow: 'hidden' }}>
-                        {fallbackH > 0 ? (
-                          <div style={{ height: `${fallbackH}px`, background: '#0284c7' }} />
-                        ) : (
-                          <>
-                            <div style={{ height: `${pmH}px`, background: '#f59e0b' }} />
-                            <div style={{ height: `${amH}px`, background: '#0284c7' }} />
-                          </>
-                        )}
+                    <div key={d.day} style={{ flex: '1 0 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }} title={`Day ${d.day}: Total ${d.total.toFixed(1)}L (AM: ${d.morning.toFixed(1)}L, PM: ${d.evening.toFixed(1)}L)`}>
+                      <span style={{ fontSize: '9px', fontWeight: 800, color: '#0369a1' }}>{Math.round(d.total)}</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', height: '140px', width: '13px', borderRadius: '3px', overflow: 'hidden', background: '#e2e8f0' }}>
+                        <div style={{ height: `${pmH}px`, background: '#f59e0b' }} />
+                        <div style={{ height: `${amH}px`, background: '#0284c7' }} />
                       </div>
                       <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#475569' }}>{d.day}</span>
                     </div>
