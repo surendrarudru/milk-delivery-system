@@ -107,3 +107,5 @@
   opacity: 1 !important;
   filter: none !important;
 }
+.customer-master-header[style] h2 { color: #ffffff !important; }
+.customer-master-header[style] p { color: #bae6fd !important; }
