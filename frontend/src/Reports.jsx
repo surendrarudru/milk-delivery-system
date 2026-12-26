@@ -32,30 +32,47 @@ export default function Reports({ onNavigate }) {
     setLoading(true)
     try {
       const mCount = Math.max(1, (year - 2026) * 12 + (month - 10) + 1)
-      const [sumRes, billRes, ovRes, trRes] = await Promise.all([
+      const [custRes, sumRes, billRes, ovRes, trRes] = await Promise.all([
+        fetch(`${API_URL}/customers`),
         fetch(`${API_URL}/customers-summary`),
         fetch(`${API_URL}/billing/monthly-summary/${year}/${month}`),
         fetch(`${API_URL}/reports/monthly-overview/${year}/${month}`),
         fetch(`${API_URL}/reports/trends?year=${year}&month=${month}&months=${mCount}`)
       ])
-      if (sumRes.ok) setCustomers(await sumRes.json())
+      const fullCusts = custRes.ok ? await custRes.json() : []
+      const sumCusts = sumRes.ok ? await sumRes.json() : []
+
+      // Merge full customer shift/sequence fields with summary balance fields
+      const fullMap = {}
+      if (Array.isArray(fullCusts)) fullCusts.forEach(fc => { fullMap[fc.CustomerID] = fc })
+      if (Array.isArray(sumCusts) && sumCusts.length > 0) {
+        setCustomers(sumCusts.map(sc => ({ ...(fullMap[sc.CustomerID] || {}), ...sc })))
+      } else if (Array.isArray(fullCusts)) {
+        setCustomers(fullCusts)
+      }
+
       const billJson = billRes.ok ? await billRes.json() : {}
       const ovJson = ovRes.ok ? await ovRes.json() : []
       const bRows = Array.isArray(billJson?.Rows) ? billJson.Rows : []
+      const ovMap = {}
+      if (Array.isArray(ovJson)) ovJson.forEach(o => { ovMap[o.CustomerID] = o })
+
       if (bRows.some(x => x.Bill)) {
-        const ovMap = {}
-        if (Array.isArray(ovJson)) ovJson.forEach(o => { ovMap[o.CustomerID] = o })
         setMonthlyRows(bRows.map(x => {
           const ov = ovMap[x.CustomerID] || {}
+          const billQty = Number(x.Bill?.MilkQuantity || 0)
+          const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? 0)
+          const billPaid = Number(x.Bill?.AmountPaid || 0)
+          const ovPaid = Number(ov.AmountPaid || 0)
           return {
             CustomerID: x.CustomerID,
             CustomerCode: x.CustomerCode,
             CustomerName: x.CustomerName,
-            MilkQuantity: Number(x.Bill?.MilkQuantity ?? ov.TotalMilkQuantity ?? ov.MilkQuantity ?? 0),
+            MilkQuantity: billQty > 0 ? billQty : ovQty,
             MilkTotal: Number(x.Bill?.MilkTotal || 0),
             VeenaPusaTotal: Number(x.Bill?.VeenaPusaTotal || 0),
             PreviousDue: Number(x.Bill?.PreviousDue ?? ov.PreviousDue ?? 0),
-            AmountPaid: Number(x.Bill?.AmountPaid ?? ov.AmountPaid ?? 0),
+            AmountPaid: billPaid > 0 ? billPaid : ovPaid,
             BillStatus: x.Bill?.BillStatus || ov.BillStatus || '',
             BillObj: x.Bill || null
           }
@@ -195,7 +212,7 @@ export default function Reports({ onNavigate }) {
 
   return (
     <div style={{ display: 'grid', gap: '16px' }}>
-      {/* Clean Executive Header + Route & Month Slicers (No POWER ANALYTICS badge) */}
+      {/* Executive Header + Route & Month Slicers */}
       <div style={{
         background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #0b4a8c 100%)',
         color: '#fff',
@@ -257,11 +274,11 @@ export default function Reports({ onNavigate }) {
         </div>
       </div>
 
-      {/* Actionable Purpose-Driven KPI Cards */}
+      {/* 5 Purpose-Driven Actionable KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '12px' }}>
         <div
           onClick={() => onNavigate && onNavigate('customers')}
-          title="Open Customer Master"
+          title="Manage Customer Master & Rates"
           style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #1565c0', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
@@ -274,7 +291,7 @@ export default function Reports({ onNavigate }) {
 
         <div
           onClick={() => onNavigate && onNavigate('dailyDelivery')}
-          title="Open Daily Milk Entry"
+          title="Enter Today's Morning & Evening Milk"
           style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0284c7', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
@@ -287,7 +304,7 @@ export default function Reports({ onNavigate }) {
 
         <div
           onClick={() => onNavigate && onNavigate('monthlyBills')}
-          title="Open Monthly Bills & Finalize"
+          title="Generate & Print Monthly Bills"
           style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0d9488', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
@@ -295,17 +312,17 @@ export default function Reports({ onNavigate }) {
             <span style={{ color: '#0d9488' }}>Bills &rarr;</span>
           </div>
           <div style={{ fontSize: '24px', fontWeight: 900, color: '#0f766e', marginTop: '4px' }}>&#8377;{totals.monthBill.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
-          <div style={{ fontSize: '11.5px', color: '#0d9488', fontWeight: 700, marginTop: '2px' }}>View & finalize bills</div>
+          <div style={{ fontSize: '11.5px', color: '#0d9488', fontWeight: 700, marginTop: '2px' }}>View &amp; finalize bills</div>
         </div>
 
         <div
-          onClick={() => focusMatrixWithFilter('PAID')}
-          title="Filter Settled / Paid Customers"
+          onClick={() => onNavigate && onNavigate('payments')}
+          title="Record or Inspect Customer Payments"
           style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #16a34a', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
             <span>Total Collected</span>
-            <span style={{ color: '#16a34a' }}>Filter &darr;</span>
+            <span style={{ color: '#16a34a' }}>Payments &rarr;</span>
           </div>
           <div style={{ fontSize: '24px', fontWeight: 900, color: '#15803d', marginTop: '4px' }}>&#8377;{totals.paid.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
           <div style={{ fontSize: '11.5px', color: '#16a34a', fontWeight: 700, marginTop: '2px' }}>Collection rate: {collectionRate}%</div>
@@ -313,7 +330,7 @@ export default function Reports({ onNavigate }) {
 
         <div
           onClick={() => focusMatrixWithFilter('DUE')}
-          title="Filter Pending Due Customers"
+          title="Filter Pending Due Accounts in Ledger Below"
           style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #fecaca', borderLeft: '4px solid #dc2626', boxShadow: '0 2px 8px rgba(220,38,38,0.05)' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#991b1b', fontWeight: 800, textTransform: 'uppercase' }}>
@@ -440,8 +457,8 @@ export default function Reports({ onNavigate }) {
 
         <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Collection & Route Breakdown</div>
-            <div style={{ fontSize: '11.5px', color: '#64748b' }}>Recovery ratio & customer route split</div>
+            <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Collection &amp; Route Breakdown</div>
+            <div style={{ fontSize: '11.5px', color: '#64748b' }}>Recovery ratio &amp; customer route split</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', gap: '16px', padding: '14px 0' }}>
             <svg width="116" height="116" viewBox="0 0 36 36">
