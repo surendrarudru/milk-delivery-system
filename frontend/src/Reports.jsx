@@ -357,8 +357,22 @@ export default function Reports({ onNavigate }) {
         boxShadow: '0 8px 24px rgba(15, 23, 42, 0.16)'
       }}>
         <div>
-          <div style={{ color: '#93c5fd', fontSize: '12px', fontWeight: 800, letterSpacing: '0.3px' }}>
-            {monthNames[month - 1]} {year} ({TELUGU_MONTHS[month - 1]})
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ color: '#93c5fd', fontSize: '12px', fontWeight: 800, letterSpacing: '0.3px' }}>
+              {monthNames[month - 1]} {year} ({TELUGU_MONTHS[month - 1]})
+            </span>
+            <span style={{
+              fontSize: '10.5px',
+              fontWeight: 900,
+              padding: '2px 8px',
+              borderRadius: '999px',
+              letterSpacing: '0.4px',
+              background: isCurrentUnfinalizedMonth ? 'rgba(245, 158, 11, 0.22)' : 'rgba(22, 163, 74, 0.25)',
+              color: isCurrentUnfinalizedMonth ? '#fcd34d' : '#86efac',
+              border: `1px solid ${isCurrentUnfinalizedMonth ? 'rgba(251, 191, 36, 0.5)' : 'rgba(74, 222, 128, 0.5)'}`
+            }}>
+              {isCurrentUnfinalizedMonth ? 'DRAFT BILL' : 'FINALIZED'}
+            </span>
           </div>
           <h2 style={{ margin: '3px 0 0', fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
             Milk &amp; Vennapusa Executive Dashboard
@@ -455,7 +469,20 @@ export default function Reports({ onNavigate }) {
             <span style={{ color: '#0d9488' }}>Bills &rarr;</span>
           </div>
           <div style={{ fontSize: '23px', fontWeight: 900, color: '#0f766e', marginTop: '4px' }}>&#8377;{totals.monthBill.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
-          <div style={{ fontSize: '11.5px', color: '#0d9488', fontWeight: 700, marginTop: '2px' }}>Milk + Vennapusa</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', flexWrap: 'wrap' }}>
+            <span style={{
+              fontSize: '10px',
+              fontWeight: 900,
+              padding: '1px 6px',
+              borderRadius: '5px',
+              background: isCurrentUnfinalizedMonth ? '#fef3c7' : '#dcfce7',
+              color: isCurrentUnfinalizedMonth ? '#b45309' : '#15803d',
+              border: `1px solid ${isCurrentUnfinalizedMonth ? '#fde68a' : '#bbf7d0'}`
+            }}>
+              {isCurrentUnfinalizedMonth ? 'DRAFT' : 'FINALIZED'}
+            </span>
+            <span style={{ fontSize: '11px', color: '#0d9488', fontWeight: 700 }}>Milk + Vennapusa</span>
+          </div>
         </div>
 
         <div
@@ -773,6 +800,16 @@ export default function Reports({ onNavigate }) {
                   </h3>
                   <span style={{ background: '#f2c811', color: '#0f172a', fontSize: '11.5px', fontWeight: 900, padding: '2px 9px', borderRadius: '999px' }}>
                     {filteredRows.length} Accounts
+                  </span>
+                  <span style={{
+                    fontSize: '11px',
+                    fontWeight: 900,
+                    padding: '2px 9px',
+                    borderRadius: '999px',
+                    background: isCurrentUnfinalizedMonth ? '#fef3c7' : '#dcfce7',
+                    color: isCurrentUnfinalizedMonth ? '#92400e' : '#15803d'
+                  }}>
+                    {isCurrentUnfinalizedMonth ? 'DRAFT BILL (Running)' : 'FINALIZED BILL'}
                   </span>
                 </div>
                 <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '3px' }}>
