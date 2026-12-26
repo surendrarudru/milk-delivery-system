@@ -8,9 +8,13 @@ if db_url.startswith("postgres://"):
     db_url = db_url.replace("postgres://", "postgresql://", 1)
 
 if db_url:
-    if "sslmode=" not in db_url:
-        db_url += ("&" if "?" in db_url else "?") + "sslmode=require"
-    engine = create_engine(db_url, poolclass=NullPool, pool_pre_ping=True)
+    clean_url = db_url.split("?")[0]
+    engine = create_engine(
+        clean_url,
+        connect_args={"sslmode": "require"},
+        poolclass=NullPool,
+        pool_pre_ping=True,
+    )
 else:
     LOCAL_URL = "mssql+pyodbc://@localhost\\SQLEXPRESS/MilkDeliveryDB?driver=ODBC+Driver+17+for+SQL+Server&trusted_connection=yes"
     engine = create_engine(LOCAL_URL, pool_pre_ping=True)
