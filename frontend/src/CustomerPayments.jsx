@@ -65,7 +65,7 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
   }, [customer?.CustomerID])
 
   const selectedCust = customer || customers.find(c => String(c.CustomerID) === String(custId))
-  const vpRate = Number(selectedCust?.VennaPusaRate || 600)
+  const vpRate = Number(selectedCust?.VennaPusaRate || 1000)
   const paid = Number(form.amountPaid || 0)
   const vpAdd = Number(form.addVpBill || 0)
   const vpKgNum = Number(form.vpKg || 0)

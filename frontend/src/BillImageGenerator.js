@@ -1,3 +1,33 @@
+function drawSoilPot(ctx, cx, cy, scale = 1) {
+  ctx.save()
+  ctx.translate(cx, cy)
+  ctx.scale(scale, scale)
+  ctx.fillStyle = '#c2410c'
+  ctx.beginPath()
+  ctx.moveTo(-6, -7)
+  ctx.bezierCurveTo(-11, -3, -12, 4, -8, 9)
+  ctx.quadraticCurveTo(0, 12, 8, 9)
+  ctx.bezierCurveTo(12, 4, 11, -3, 6, -7)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = '#7c2d12'
+  ctx.lineWidth = 1.2
+  ctx.stroke()
+  ctx.fillStyle = '#9a3412'
+  ctx.fillRect(-5.5, -10, 11, 3.2)
+  ctx.beginPath()
+  ctx.ellipse(0, -10, 7, 2.2, 0, 0, Math.PI * 2)
+  ctx.fillStyle = '#ea580c'
+  ctx.fill()
+  ctx.stroke()
+  ctx.strokeStyle = '#fed7aa'
+  ctx.lineWidth = 1.3
+  ctx.beginPath()
+  ctx.moveTo(-8.5, 1)
+  ctx.quadraticCurveTo(0, 3.5, 8.5, 1)
+  ctx.stroke()
+  ctx.restore()
+}
 const isLocal = window.location.hostname === 'localhost' || window.location.hostname.startsWith('192.168.'); const API_URL = import.meta.env.VITE_API_URL || (isLocal ? 'http://' + window.location.hostname + ':8000' : 'https://' + 'milk-delivery-api-bn26' + '.onrender.com');
 
 const TELUGU_MONTHS = [
