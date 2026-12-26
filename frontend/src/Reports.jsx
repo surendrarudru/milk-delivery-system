@@ -53,23 +53,15 @@ export default function Reports({ onNavigate }) {
   async function loadReports() {
     setLoading(true)
     try {
-      const monthPrefix = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`
-      const dayReqs = []
-      for (let d = 1; d <= daysInMonth; d++) {
-        const ds = `${monthPrefix}-${String(d).padStart(2, '0')}`
-        dayReqs.push(
-          fetch(`${API_URL}/delivery/session/${ds}/Morning`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-          fetch(`${API_URL}/delivery/session/${ds}/Evening`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-        )
-      }
-
-      const [sumRes, mRes, eRes, billRes, ovRes, trRes, payRes, ...sessionResults] = await Promise.all([
+      const mCount = Math.max(1, (selectedYear - 2026) * 12 + (selectedMonth - 10) + 1)
+      const [sumRes, mRes, eRes, billRes, ovRes, trRes, payRes] = await Promise.all([
         fetch(`${API_URL}/customers-summary`),
         fetch(`${API_URL}/routes/morning`),
         fetch(`${API_URL}/routes/evening`),
         fetch(`${API_URL}/billing/monthly-summary/${selectedYear}/${selectedMonth}`),
         fetch(`${API_URL}/reports/monthly-overview/${selectedYear}/${selectedMonth}`),
-        ...dayReqs,
+        fetch(`${API_URL}/reports/trends?year=${selectedYear}&month=${selectedMonth}&months=${mCount}`),
+        fetch(`${API_URL}/payments`).catch(() => null),
       ])
 
       const custList = sumRes.ok ? await sumRes.json() : []
@@ -90,68 +82,24 @@ export default function Reports({ onNavigate }) {
         setEveningIds(new Set((Array.isArray(eList) ? eList : []).map((x) => Number(x.CustomerID))))
       }
 
-      const pulse = []
-      const perCustMilk = {}
-      const perCustVpQty = {}
-      for (let d = 1; d <= daysInMonth; d++) {
-        const mData = sessionResults[(d - 1) * 2]
-        const eData = sessionResults[(d - 1) * 2 + 1]
-        let mSum = 0
-        let eSum = 0
-        if (Array.isArray(mData?.Deliveries)) {
-          mData.Deliveries.forEach((item) => {
-            if (item.DeliveryStatus === 'Delivered') {
-              const q = Number(item.MilkQuantity || 0)
-              mSum += q
-              const cid = Number(item.CustomerID)
-              if (cid) {
-                perCustMilk[cid] = (perCustMilk[cid] || 0) + q
-                if (item.VeenaPusaDelivered) {
-                  perCustVpQty[cid] = (perCustVpQty[cid] || 0) + Number(item.VeenaPusaQuantity || 0)
-                }
-              }
-            }
-          })
-        }
-        if (Array.isArray(eData?.Deliveries)) {
-          eData.Deliveries.forEach((item) => {
-            if (item.DeliveryStatus === 'Delivered') {
-              const q = Number(item.MilkQuantity || 0)
-              eSum += q
-              const cid = Number(item.CustomerID)
-              if (cid) {
-                perCustMilk[cid] = (perCustMilk[cid] || 0) + q
-                if (item.VeenaPusaDelivered) {
-                  perCustVpQty[cid] = (perCustVpQty[cid] || 0) + Number(item.VeenaPusaQuantity || 0)
-                }
-              }
-            }
-          })
-        }
-        if (mSum > 0 || eSum > 0) {
-          pulse.push({
-            day: d,
-            am: Number(mSum.toFixed(1)),
-            pm: Number(eSum.toFixed(1)),
-            total: Number((mSum + eSum).toFixed(1)),
-          })
-        }
+      if (trRes && trRes.ok) {
+        const td = await trRes.json()
+        setTrendsData(Array.isArray(td) ? td : [])
       }
-      setDailyPulse(pulse)
 
-      if (trRes && trRes.ok) { const td = await trRes.json(); setTrendsData(Array.isArray(td) ? td : []) }
       const payJson = payRes && payRes.ok ? await payRes.json() : []
-      const monthPrefixStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`
+      const monthPrefix = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`
       const perCustPay = {}
       if (Array.isArray(payJson)) {
         payJson.forEach((p) => {
           const dt = String(p.PaymentDate || p.Date || p.CreatedAt || '')
-          if (dt.startsWith(monthPrefixStr)) {
+          if (dt.startsWith(monthPrefix)) {
             const cid = Number(p.CustomerID)
             if (cid) perCustPay[cid] = (perCustPay[cid] || 0) + Number(p.Amount || p.AmountPaid || 0)
           }
         })
       }
+
       const billJson = billRes.ok ? await billRes.json() : {}
       const ovJson = ovRes.ok ? await ovRes.json() : []
       const bRows = Array.isArray(billJson?.Rows) ? billJson.Rows : []
@@ -159,7 +107,7 @@ export default function Reports({ onNavigate }) {
       if (Array.isArray(ovJson)) ovJson.forEach((o) => { ovMap[o.CustomerID] = o })
 
       const computeVpQty = (cid, rawQty, vpTotal) => {
-        const q = Number(rawQty || 0) || Number(perCustVpQty[cid] || 0)
+        const q = Number(rawQty || 0)
         if (q > 0) return q
         const rate = rateMap[cid] || DEFAULT_VENNAPUSA_RATE
         return vpTotal > 0 && rate > 0 ? Math.round((vpTotal / rate) * 100) / 100 : 0
@@ -171,7 +119,7 @@ export default function Reports({ onNavigate }) {
             const cid = Number(x.CustomerID)
             const ov = ovMap[x.CustomerID] || {}
             const billQty = Number(x.Bill?.MilkQuantity || 0)
-            const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? ov.MilkLitres ?? perCustMilk[cid] ?? 0)
+            const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? ov.MilkLitres ?? 0)
             const billPaid = Number(x.Bill?.AmountPaid || 0)
             const ovPaid = Number(ov.AmountPaid || perCustPay[cid] || 0)
             const vpTotal = Number(x.Bill?.VeenaPusaTotal ?? ov.VeenaPusaTotal ?? 0)
@@ -183,10 +131,9 @@ export default function Reports({ onNavigate }) {
               MilkQuantity: billQty > 0 ? billQty : ovQty,
               MilkTotal: Number(x.Bill?.MilkTotal || 0),
               VeenaPusaQty: vpQty,
-              AmountPaid: Number(o.AmountPaid || perCustPay[cid] || 0),
               VeenaPusaTotal: vpTotal,
               PreviousDue: Number(x.Bill?.PreviousDue ?? ov.PreviousDue ?? 0),
-              AmountPaid: billPaid > 0 ? billPaid : (ovPaid > 0 ? ovPaid : (perCustPay[cid] || 0)),
+              AmountPaid: billPaid > 0 ? billPaid : ovPaid,
               BillStatus: x.Bill?.BillStatus || ov.BillStatus || '',
             }
           })
@@ -196,24 +143,70 @@ export default function Reports({ onNavigate }) {
         setMonthlyRows(
           baseList.map((o) => {
             const cid = Number(o.CustomerID)
-            const ovQty = Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? o.MilkLitres ?? perCustMilk[cid] ?? 0)
+            const ovQty = Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? o.MilkLitres ?? 0)
             const vpTotal = Number(o.VeenaPusaTotal ?? 0)
             const vpQty = computeVpQty(cid, o.VeenaPusaQuantity, vpTotal)
             return {
               ...o,
               MilkQuantity: ovQty,
-              VeenaPusaQty: vpQty,
               AmountPaid: Number(o.AmountPaid || perCustPay[cid] || 0),
+              VeenaPusaQty: vpQty,
               VeenaPusaTotal: vpTotal,
             }
           })
         )
       }
+
+      // Fetch daily sessions in small batches of 6 days so backend never throttles
+      const pulse = []
+      const nowD = new Date()
+      const maxDayToFetch =
+        selectedYear === nowD.getFullYear() && selectedMonth === nowD.getMonth() + 1
+          ? Math.min(daysInMonth, nowD.getDate())
+          : daysInMonth
+
+      for (let start = 1; start <= maxDayToFetch; start += 6) {
+        const end = Math.min(maxDayToFetch, start + 5)
+        const batchReqs = []
+        for (let d = start; d <= end; d++) {
+          const ds = `${monthPrefix}-${String(d).padStart(2, '0')}`
+          batchReqs.push(
+            fetch(`${API_URL}/delivery/session/${ds}/Morning`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            fetch(`${API_URL}/delivery/session/${ds}/Evening`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+          )
+        }
+        const batchRes = await Promise.all(batchReqs)
+        for (let d = start; d <= end; d++) {
+          const idx = (d - start) * 2
+          const mData = batchRes[idx]
+          const eData = batchRes[idx + 1]
+          let mSum = 0
+          let eSum = 0
+          if (Array.isArray(mData?.Deliveries)) {
+            mData.Deliveries.forEach((item) => {
+              if (item.DeliveryStatus === 'Delivered') mSum += Number(item.MilkQuantity || 0)
+            })
+          }
+          if (Array.isArray(eData?.Deliveries)) {
+            eData.Deliveries.forEach((item) => {
+              if (item.DeliveryStatus === 'Delivered') eSum += Number(item.MilkQuantity || 0)
+            })
+          }
+          if (mSum > 0 || eSum > 0) {
+            pulse.push({
+              day: d,
+              am: Number(mSum.toFixed(1)),
+              pm: Number(eSum.toFixed(1)),
+              total: Number((mSum + eSum).toFixed(1)),
+            })
+          }
+        }
+      }
+      setDailyPulse(pulse)
     } catch {} finally {
       setLoading(false)
     }
   }
-
   useEffect(() => {
     loadReports()
   }, [selectedYear, selectedMonth])
@@ -491,7 +484,7 @@ export default function Reports({ onNavigate }) {
                   {isFinalized ? 'FINALIZED' : 'DRAFT BILL'}
                 </span>
               </div>
-              <h1 style={{ color: '#ffffff', margin: '2px 0 0' }} className="text-lg sm:text-xl font-bold tracking-tight">
+              <h1 style={{ color: '#ffffff', margin: '2px 0 0' }} className="text-lg sm:text-xl font-bold tracking-tight whitespace-nowrap">
                 Milk &amp; Vennapusa Executive Dashboard
               </h1>
             </div>
