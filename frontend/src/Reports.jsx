@@ -1318,26 +1318,47 @@ export default function Reports({ onNavigate }) {
 
       {selectedCustomer && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
           onClick={() => setSelectedCustomer(null)}
         >
           <div
-            className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl"
+            className="bg-slate-100 rounded-2xl max-w-4xl w-full max-h-[92vh] overflow-hidden flex flex-col shadow-2xl border border-slate-200"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex justify-between items-center mb-3">
-              <h3 className="m-0 font-bold text-slate-900">
-                {selectedCustomer.CustomerName} ({selectedCustomer.CustomerCode}) - Delivery History
-              </h3>
+            <div
+              className="px-5 py-3.5 text-white flex items-center justify-between border-b-4 shrink-0"
+              style={{
+                background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)',
+                borderBottomColor: '#f2c811',
+              }}
+            >
+              <div className="flex items-center gap-3">
+                <span className="px-2.5 py-1 rounded-lg bg-[#f2c811] text-slate-950 font-mono text-xs font-extrabold shadow-xs">
+                  {selectedCustomer.CustomerCode}
+                </span>
+                <div>
+                  <div className="text-[10.5px] font-bold text-sky-200 uppercase tracking-wider">
+                    Customer Delivery &amp; Billing Ledger
+                  </div>
+                  <h3 style={{ color: '#ffffff', margin: 0 }} className="text-base sm:text-lg font-extrabold leading-tight">
+                    {selectedCustomer.CustomerName}
+                  </h3>
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setSelectedCustomer(null)}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 font-bold text-xs cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-800 border border-white/15 text-white font-bold text-xs cursor-pointer transition flex items-center gap-1.5"
               >
-                Close
+                <span>Close</span>
+                <span className="text-[#f2c811]">✕</span>
               </button>
             </div>
-            <DeliveryHistory customer={selectedCustomer} />
+
+            <div className="p-4 sm:p-5 overflow-y-auto">
+              <DeliveryHistory customer={selectedCustomer} />
+            </div>
           </div>
         </div>
       )}
