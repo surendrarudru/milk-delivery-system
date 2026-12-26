@@ -487,42 +487,57 @@ export default function Reports({ onNavigate }) {
 
       {/* 2x2 Visual Analytics Grid: (4) Revenue vs Collected vs Due, (1) Daily Milk Delivery Pulse, Top 5 Pending Balances, Vennapusa Report */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
-        {/* 4. Revenue vs Collected vs Due with value labels */}
-        {trendsData.length > 0 && (() => {
-          const maxMoney = Math.max(1000, ...trendsData.flatMap(d => [d.TotalRevenue, d.Collected, d.PendingDue]))
+        {/* 4. Current Month Revenue vs Collected vs Due - Pie Chart */}
+        {(() => {
+          const revVal = Math.max(0, Number(totals.monthBill || 0))
+          const paidVal = Math.max(0, Number(totals.paid || 0))
+          const dueVal = Math.max(0, Number(totals.netDue || 0))
+          const sumAll = Math.max(1, revVal + paidVal + dueVal)
+          const pRev = (revVal / sumAll) * 100
+          const pPaid = (paidVal / sumAll) * 100
+          const pDue = (dueVal / sumAll) * 100
+          const deg1 = (pRev / 100) * 360
+          const deg2 = deg1 + (pPaid / 100) * 360
+          const pieBg = (revVal + paidVal + dueVal) > 0
+            ? `conic-gradient(#1565c0 0deg ${deg1.toFixed(1)}deg, #16a34a ${deg1.toFixed(1)}deg ${deg2.toFixed(1)}deg, #dc2626 ${deg2.toFixed(1)}deg 360deg)`
+            : '#e2e8f0'
+          const items = [
+            { label: 'Revenue (Billed)', val: revVal, pct: Math.round(pRev), color: '#1565c0', bg: '#eff6ff' },
+            { label: 'Collected (Paid)', val: paidVal, pct: Math.round(pPaid), color: '#16a34a', bg: '#f0fdf4' },
+            { label: 'Pending Due', val: dueVal, pct: Math.round(pDue), color: '#dc2626', bg: '#fef2f2' }
+          ]
           return (
             <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                 <div>
-                  <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Revenue vs Collected vs Due</div>
-                  <div style={{ fontSize: '11.5px', color: '#64748b' }}>Monthly financial performance with exact values</div>
+                  <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Revenue vs Collected vs Due ({monthNames[month - 1]})</div>
+                  <div style={{ fontSize: '11.5px', color: '#64748b' }}>Current month breakdown with exact values</div>
                 </div>
-                <div style={{ display: 'flex', gap: '8px', fontSize: '11px', fontWeight: 800 }}>
-                  <span style={{ color: '#1565c0' }}>&#9679; Bill</span>
-                  <span style={{ color: '#16a34a' }}>&#9679; Paid</span>
-                  <span style={{ color: '#dc2626' }}>&#9679; Due</span>
-                </div>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#1565c0', background: '#eff6ff', padding: '3px 8px', borderRadius: '6px' }}>{monthNames[month - 1]} {year}</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${trendsData.length}, 1fr)`, gap: '10px', alignItems: 'end', height: '195px', padding: '16px 8px 6px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                {trendsData.map(d => (
-                  <div key={d.Label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '5px', height: '148px' }} title={`${d.Label}: Bill \u20B9${d.TotalRevenue} | Paid \u20B9${d.Collected} | Due \u20B9${d.PendingDue}`}>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#1565c0', marginBottom: '2px' }}>{fmtShort(d.TotalRevenue)}</span>
-                        <div style={{ width: '15px', height: `${Math.max(5, Math.round((d.TotalRevenue / maxMoney) * 124))}px`, background: '#1565c0', borderRadius: '4px 4px 0 0' }} />
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', gap: '16px', flexWrap: 'wrap', padding: '8px 4px' }}>
+                <div style={{ position: 'relative', width: '154px', height: '154px', borderRadius: '50%', background: pieBg, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(15,23,42,0.08)', flexShrink: 0 }}>
+                  <div style={{ width: '92px', height: '92px', borderRadius: '50%', background: '#ffffff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '4px' }}>
+                    <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>{monthNames[month - 1]}</span>
+                    <span style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a', marginTop: '1px' }}>&#8377;{revVal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                    <span style={{ fontSize: '9.5px', fontWeight: 700, color: '#16a34a' }}>{collectionRate}% Paid</span>
+                  </div>
+                </div>
+
+                <div style={{ flex: 1, minWidth: '165px', display: 'grid', gap: '8px' }}>
+                  {items.map(it => (
+                    <div key={it.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px', borderRadius: '8px', background: it.bg, borderLeft: `4px solid ${it.color}` }}>
+                      <div>
+                        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#1e293b' }}>{it.label}</div>
+                        <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#64748b' }}>{it.pct}% share</div>
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#16a34a', marginBottom: '2px' }}>{fmtShort(d.Collected)}</span>
-                        <div style={{ width: '15px', height: `${Math.max(5, Math.round((d.Collected / maxMoney) * 124))}px`, background: '#16a34a', borderRadius: '4px 4px 0 0' }} />
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#dc2626', marginBottom: '2px' }}>{fmtShort(d.PendingDue)}</span>
-                        <div style={{ width: '15px', height: `${Math.max(5, Math.round((d.PendingDue / maxMoney) * 124))}px`, background: '#dc2626', borderRadius: '4px 4px 0 0' }} />
+                      <div style={{ fontSize: '13.5px', fontWeight: 900, color: it.color }}>
+                        &#8377;{it.val.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                       </div>
                     </div>
-                    <span style={{ fontSize: '11px', fontWeight: 800, color: '#334155' }}>{d.Label}</span>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
           )
