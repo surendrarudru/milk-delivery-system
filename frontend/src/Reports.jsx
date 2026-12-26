@@ -1239,44 +1239,17 @@ export default function Reports({ onNavigate }) {
                           return (
                             <div
                               className="inline-flex flex-col items-end"
-                              title={target > 0 ? `Delivered: ${c.milkLitres.toFixed(2)}L | Expected (${c.dailySub}L/day): ${target.toFixed(2)}L` : `${c.milkLitres.toFixed(2)}L`}
+                              title={target > 0 ? `Delivered: ${c.milkLitres.toFixed(2)}L | Subscription (${c.dailySub}L/day): ${target.toFixed(2)}L` : `${c.milkLitres.toFixed(2)}L`}
                             >
-                              <div className="flex items-center gap-1">
-                                <span className="font-bold" style={{ color: textColor }}>
-                                  {formatLitres(c.milkLitres)}
-                                </span>
-                                {target > 0 && (
-                                  <span
-                                    className="text-[9px] font-extrabold px-1 rounded"
-                                    style={{
-                                      background:
-                                        subState === 'OVER'
-                                          ? '#ede9fe'
-                                          : subState === 'LESS'
-                                          ? '#fef3c7'
-                                          : '#d1fae5',
-                                      color: textColor,
-                                    }}
-                                  >
-                                    {subState === 'OVER'
-                                      ? `+${(c.milkLitres - target).toFixed(1)}L`
-                                      : subState === 'LESS'
-                                      ? `${Math.round(ratio * 100)}%`
-                                      : 'OK'}
-                                  </span>
-                                )}
-                              </div>
+                              <span className="font-bold" style={{ color: textColor }}>
+                                {formatLitres(c.milkLitres)}
+                              </span>
                               <div className="w-24 h-1.5 bg-slate-100 rounded-full mt-1 overflow-hidden">
                                 <div
                                   className="h-full rounded-full transition-all"
                                   style={{ width: `${barWidth}%`, backgroundColor: barColor }}
                                 />
                               </div>
-                              {target > 0 && (
-                                <span className="text-[9.5px] text-slate-400 mt-0.5">
-                                  Sub: {target.toFixed(1)}L ({c.dailySub}L/d)
-                                </span>
-                              )}
                             </div>
                           )
                         })()}
