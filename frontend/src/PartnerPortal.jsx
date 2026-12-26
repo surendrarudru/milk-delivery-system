@@ -286,7 +286,7 @@ export default function PartnerPortal() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
           <div style={{ background: '#f0fdf4', padding: '16px', borderRadius: '16px', border: '1px solid #bbf7d0', borderTop: '4px solid #16a34a' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#14532d' }}>🌅 ఉదయం డెలివరీ</span>
+              <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#0b4a8c' }}>🌅 ఉదయం డెలివరీ</span>
               <span style={{ fontSize: '12px', fontWeight: 800, background: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: '999px' }}>{data?.MorningDeliveredCount || 0} ఇళ్ళు</span>
             </div>
             <div style={{ fontSize: '24px', fontWeight: 900, color: '#0b3b1e', marginTop: '8px' }}>{Number(data?.MorningMilkLiters || 0).toFixed(2)} L</div>
