@@ -573,7 +573,7 @@ function CustomerMaster() {
   function renderCustomerForm() {
     return (
       <div
-        style={{ zIndex: 9999 }} className="customer-modal-overlay"
+        style={{ zIndex: 9999 }} style={{ zIndex: 9999 }} className="customer-modal-overlay"
         onClick={() => {
           if (!saving) setShowForm(false)
         }}
@@ -964,7 +964,7 @@ function CustomerMaster() {
 
     return (
       <div
-        style={{ zIndex: 9999 }} className="customer-modal-overlay"
+        style={{ zIndex: 9999 }} style={{ zIndex: 9999 }} className="customer-modal-overlay"
         onClick={() => setShowProfile(false)}
       >
         <div
@@ -1138,69 +1138,86 @@ function CustomerMaster() {
 
   // MAIN CUSTOMER MASTER UI
   return (
-    <div className="customer-master">
+    <div className="customer-master max-w-7xl mx-auto px-2 sm:px-4 pt-2 pb-24 space-y-4">
 
-      <div className="customer-master-header">
+      {/* Executive Dark Navy + Gold Header */}
+      <div
+        className="rounded-xl shadow-md px-5 py-4 text-white border-b-4 flex flex-wrap items-center justify-between gap-3"
+        style={{
+          background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)',
+          borderBottomColor: '#f2c811',
+        }}
+      >
         <div>
-          <h2>Customer Master</h2>
-          <p>Total Customers: {customers.length}</p>
+          <div className="text-xs font-medium text-sky-200">Directory, Subscriptions &amp; Account Profiles</div>
+          <h2 style={{ color: '#ffffff', margin: '2px 0 0' }} className="text-lg sm:text-xl font-bold tracking-tight">
+            Customer Master ({customers.length})
+          </h2>
         </div>
 
-        <button
-          className="add-customer-btn"
-          onClick={openAddForm}
-        >
-          + Add Customer
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            placeholder="Search name, code, reference or mobile..."
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+            className="bg-slate-900/75 border border-white/15 text-white placeholder-slate-400 text-xs font-medium rounded-lg px-3 py-2 w-52 sm:w-64 focus:outline-none focus:ring-2 focus:ring-[#f2c811]"
+          />
+
+          <select
+            value={filter}
+            onChange={event => setFilter(event.target.value)}
+            className="bg-slate-900/75 border border-white/15 text-white text-xs font-semibold rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#f2c811]"
+          >
+            <option value="All">All Customers</option>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+            <option value="Morning">Morning</option>
+            <option value="Evening">Evening</option>
+            <option value="Due">Pending Dues Only</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={openAddForm}
+            className="px-4 py-2 rounded-lg bg-[#f2c811] hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-sm cursor-pointer transition"
+          >
+            + Add Customer
+          </button>
+        </div>
       </div>
 
-      <div className="customer-summary-grid">
-        <div className="customer-summary-card">
-          <span>Total Customers</span>
-          <h3>{customers.length}</h3>
+      {/* 5 Executive KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="bg-white rounded-xl p-3.5 shadow-xs border border-slate-200/80">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Customers</div>
+          <div className="text-2xl font-extrabold text-slate-900 mt-1">{customers.length}</div>
+          <div className="text-[11px] font-medium text-slate-500 mt-0.5">Registered accounts</div>
         </div>
 
-        <div className="customer-summary-card">
-          <span>Active Customers</span>
-          <h3>{activeCount}</h3>
+        <div className="bg-white rounded-xl p-3.5 shadow-xs border border-slate-200/80">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Active Customers</div>
+          <div className="text-2xl font-extrabold text-emerald-600 mt-1">{activeCount}</div>
+          <div className="text-[11px] font-medium text-emerald-700 mt-0.5">Currently subscribed</div>
         </div>
 
-        <div className="customer-summary-card">
-          <span>Inactive Customers</span>
-          <h3>{inactiveCount}</h3>
+        <div className="bg-white rounded-xl p-3.5 shadow-xs border border-slate-200/80">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Inactive Customers</div>
+          <div className="text-2xl font-extrabold text-rose-600 mt-1">{inactiveCount}</div>
+          <div className="text-[11px] font-medium text-rose-600 mt-0.5">Paused / Closed</div>
         </div>
 
-        <div className="customer-summary-card">
-          <span>Morning Assignments</span>
-          <h3>{morningCount}</h3>
+        <div className="bg-white rounded-xl p-3.5 shadow-xs border border-slate-200/80">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Morning Shift</div>
+          <div className="text-2xl font-extrabold text-sky-700 mt-1">{morningCount}</div>
+          <div className="text-[11px] font-medium text-sky-700 mt-0.5">Morning deliveries</div>
         </div>
 
-        <div className="customer-summary-card">
-          <span>Evening Assignments</span>
-          <h3>{eveningCount}</h3>
+        <div className="bg-white rounded-xl p-3.5 shadow-xs border border-slate-200/80 col-span-2 sm:col-span-1">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Evening Shift</div>
+          <div className="text-2xl font-extrabold text-violet-700 mt-1">{eveningCount}</div>
+          <div className="text-[11px] font-medium text-violet-700 mt-0.5">Evening deliveries</div>
         </div>
-      </div>
-
-      <div className="customer-toolbar">
-        <input
-          type="text"
-          placeholder="Search name, code, reference or mobile..."
-          value={search}
-          onChange={event => setSearch(event.target.value)}
-        />
-
-        <select
-          value={filter}
-          onChange={event => setFilter(event.target.value)}
-        >
-          <option value="All">All Customers</option>
-          <option value="Active">Active</option>
-          <option value="Inactive">Inactive</option>
-          <option value="Morning">Morning</option>
-          <option value="Evening">Evening</option>
-          <option value="Due">Pending Dues Only</option>
-
-        </select>
       </div>
 
       {success && (
