@@ -2,14 +2,8 @@ import { API_URL, safeStorage, openWhatsAppMessage } from './utils/dairyShared'
 import { useEffect, useMemo, useState } from 'react'
 import './DeliveryEntry.css'
 
-
 export default function DeliveryEntry() {
   const today = new Date().toLocaleDateString('en-CA')
-  const reopenableCompletedDates = new Set([
-    '2026-12-23',
-    '2026-12-24',
-    '2026-12-25'
-  ])
 
   const [deliveryDate, setDeliveryDate] = useState(today)
   const [session, setSession] = useState('Morning')
@@ -41,7 +35,11 @@ export default function DeliveryEntry() {
   useEffect(() => {
     let isActive = true
     async function loadSessionData() {
-      setLoading(true); setMessage(''); setCompleted(false); setCustomers([]); setDeliveries({})
+      setLoading(true)
+      setMessage('')
+      setCompleted(false)
+      setCustomers([])
+      setDeliveries({})
       try {
         const cRes = await fetch(`${API_URL}/delivery/customers/${session}`)
         if (!cRes.ok) throw new Error('Customers API failed')
@@ -83,7 +81,13 @@ export default function DeliveryEntry() {
         const isDone = deliveryData.SessionStatus === 'Completed'
         setCompleted(isDone)
         if (deliveryData.DeliveryBoyID) setDeliveryBoyID(String(deliveryData.DeliveryBoyID))
-        setMessage(isDone ? `${session} session completed (Read-only).` : deliveryData.Deliveries?.length ? 'Existing delivery records loaded.' : 'Tap Delivered / Undelivered or use − / + (0.25L).')
+        setMessage(
+          isDone
+            ? `${session} session completed (Read-only).`
+            : deliveryData.Deliveries?.length
+            ? 'Existing delivery records loaded.'
+            : 'Tap Delivered / Undelivered or use \u2212 / + (0.25L).'
+        )
       } catch (err) {
         if (isActive) setMessage(`Data load failed: ${err.message}`)
       } finally {
@@ -91,7 +95,9 @@ export default function DeliveryEntry() {
       }
     }
     loadSessionData()
-    return () => { isActive = false }
+    return () => {
+      isActive = false
+    }
   }, [deliveryDate, session, reloadKey])
 
   function updateDelivery(customerID, field, value) {
@@ -127,7 +133,8 @@ export default function DeliveryEntry() {
 
   async function saveDeliveries() {
     if (completed) return
-    setSaving(true); setMessage('')
+    setSaving(true)
+    setMessage('')
     try {
       const res = await fetch(`${API_URL}/delivery/save`, {
         method: 'POST',
@@ -143,11 +150,15 @@ export default function DeliveryEntry() {
       if (!res.ok) throw new Error(data.detail || 'Save failed')
       setReloadKey(k => k + 1)
       setMessage('Delivery details saved successfully.')
-    } catch (e) { setMessage(`Save failed: ${e.message}`) } finally { setSaving(false) }
+    } catch (e) {
+      setMessage(`Save failed: ${e.message}`)
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function reopenSession() {
-    if (!window.confirm(`${session} (${deliveryDate}) మళ్ళీ Re-open చేసి ఎడిట్ చేయాలా?`)) return
+    if (!window.confirm(`${session} (${deliveryDate}) \u0C2E\u0C33\u0C4D\u0C33\u0C40 Re-open \u0C1A\u0C47\u0C38\u0C3F \u0C0E\u0C21\u0C3F\u0C1F\u0C4D \u0C1A\u0C47\u0C2F\u0C3E\u0C32\u0C3E?`)) return
     setSaving(true)
     try {
       const res = await fetch(`${API_URL}/delivery/session/${deliveryDate}/${session}/reopen`, { method: 'PUT' })
@@ -155,12 +166,17 @@ export default function DeliveryEntry() {
       if (!res.ok) throw new Error(data.detail || 'Reopen failed')
       setCompleted(false)
       setMessage(`${session} session reopened! Edit entries and click Complete Session to lock again.`)
-    } catch (e) { setMessage(`Reopen failed: ${e.message}`) } finally { setSaving(false) }
+    } catch (e) {
+      setMessage(`Reopen failed: ${e.message}`)
+    } finally {
+      setSaving(false)
+    }
   }
+
   async function completeSession() {
     if (completed) return
     const undeliveredList = customers.filter(c => deliveries[c.CustomerID]?.DeliveryStatus === 'Undelivered')
-    if (!window.confirm(`${session} delivery complete చేయాలా?`)) return
+    if (!window.confirm(`${session} delivery complete \u0C1A\u0C47\u0C2F\u0C3E\u0C32\u0C3E?`)) return
     setSaving(true)
     try {
       await fetch(`${API_URL}/delivery/save`, {
@@ -177,21 +193,31 @@ export default function DeliveryEntry() {
       if (!res.ok) throw new Error('Completion failed')
       setCompleted(true)
       if (undeliveredList.length > 0) {
-        setWaSentIds({}); setWaModalList(undeliveredList)
+        setWaSentIds({})
+        setWaModalList(undeliveredList)
         if (qtyChangedCustomers.length > 0) window._pendingQtyAlerts = qtyChangedCustomers
       } else if (qtyChangedCustomers.length > 0) {
-        setQtySentIds({}); setQtyModalList(qtyChangedCustomers)
+        setQtySentIds({})
+        setQtyModalList(qtyChangedCustomers)
       }
       setMessage(`${session} session completed!`)
-    } catch (e) { setMessage(`Complete failed: ${e.message}`) } finally { setSaving(false) }
+    } catch (e) {
+      setMessage(`Complete failed: ${e.message}`)
+    } finally {
+      setSaving(false)
+    }
   }
+
   function buildUndeliveredWaUrl(cust) {
     const clean = String(cust?.MobileNumber || '').replace(/\D/g, '').slice(-10)
     if (clean.length < 10) return '#'
-    const shiftTe = session === 'Morning' ? 'ఉదయం' : 'సాయంత్రం'
+    const shiftTe = session === 'Morning' ? '\u0C09\u0C26\u0C2F\u0C02' : '\u0C38\u0C3E\u0C2F\u0C02\u0C24\u0C4D\u0C30\u0C02'
     const dateTe = deliveryDate.split('-').reverse().join('-')
-    const whenTe = deliveryDate === today ? `ఈరోజు (${dateTe})` : `${dateTe} తేదీన`
-    const text = `నమస్తే *${cust.CustomerName}* గారు \u{1F64F}\n${whenTe} ${shiftTe} పాల సరఫరా జరగలేదు (Undelivered)\u{274C}\nఏదైనా సందేహం ఉంటే మమ్మల్ని సంప్రదించండి. ధన్యవాదాలు!`
+    const whenTe =
+      deliveryDate === today
+        ? `\u0C08\u0C30\u0C4B\u0C1C\u0C41 (${dateTe})`
+        : `${dateTe} \u0C24\u0C47\u0C26\u0C40\u0C28`
+    const text = `\u0C28\u0C2E\u0C38\u0C4D\u0C24\u0C47 *${cust.CustomerName}* \u0C17\u0C3E\u0C30\u0C41 \u{1F64F}\n${whenTe} ${shiftTe} \u0C2A\u0C3E\u0C32 \u0C38\u0C30\u0C2B\u0C30\u0C3E \u0C1C\u0C30\u0C17\u0C32\u0C47\u0C26\u0C41 (Undelivered)\u{274C}\n\u0C0F\u0C26\u0C48\u0C28\u0C3E \u0C38\u0C02\u0C26\u0C47\u0C39\u0C02 \u0C09\u0C02\u0C1F\u0C47 \u0C2E\u0C2E\u0C4D\u0C2E\u0C32\u0C4D\u0C28\u0C3F \u0C38\u0C02\u0C2A\u0C4D\u0C30\u0C26\u0C3F\u0C02\u0C1A\u0C02\u0C21\u0C3F. \u0C27\u0C28\u0C4D\u0C2F\u0C35\u0C3E\u0C26\u0C3E\u0C32\u0C41!`
     return ['https:/', 'wa.me', '91' + clean].join('/') + '?text=' + encodeURIComponent(text)
   }
 
@@ -201,17 +227,26 @@ export default function DeliveryEntry() {
     const defQty = Number(cust.DefaultMilkQuantity || 0)
     const totQty = Number(cust.MilkQuantity || 0)
     const diff = Number((totQty - defQty).toFixed(2))
-    const shiftTe = session === 'Morning' ? 'ఉదయం' : 'సాయంత్రం'
+    const shiftTe = session === 'Morning' ? '\u0C09\u0C26\u0C2F\u0C02' : '\u0C38\u0C3E\u0C2F\u0C02\u0C24\u0C4D\u0C30\u0C02'
     const dateTe = deliveryDate.split('-').reverse().join('-')
-    const whenTe = deliveryDate === today ? `ఈరోజు (${dateTe})` : `${dateTe} తేదీన`
-    const changeTe = diff > 0 ? `అదనంగా *+${diff} లీటర్ల*` : `తక్కువగా *${diff} లీటర్ల*`
-    const text = `నమస్తే *${cust.CustomerName}* గారు \u{1F64F}\n${whenTe} ${shiftTe} మీ సాధారణ కోటా (${defQty} లీ) కంటే ${changeTe} పాలు తీసుకున్నారు.\n\u{1F95B} మొత్తం డెలివరీ పాలు: *${totQty} లీటర్లు*\nధన్యవాదాలు!`
+    const whenTe =
+      deliveryDate === today
+        ? `\u0C08\u0C30\u0C4B\u0C1C\u0C41 (${dateTe})`
+        : `${dateTe} \u0C24\u0C47\u0C26\u0C40\u0C28`
+    const changeTe =
+      diff > 0
+        ? `\u0C05\u0C26\u0C28\u0C02\u0C17\u0C3E *+${diff} \u0C32\u0C40\u0C1F\u0C30\u0C4D\u0C32*`
+        : `\u0C24\u0C15\u0C4D\u0C15\u0C41\u0C35\u0C17\u0C3E *${diff} \u0C32\u0C40\u0C1F\u0C30\u0C4D\u0C32*`
+    const text = `\u0C28\u0C2E\u0C38\u0C4D\u0C24\u0C47 *${cust.CustomerName}* \u0C17\u0C3E\u0C30\u0C41 \u{1F64F}\n${whenTe} ${shiftTe} \u0C2E\u0C40 \u0C38\u0C3E\u0C27\u0C3E\u0C30\u0C23 \u0C15\u0C4B\u0C1F\u0C3E (${defQty} \u0C32\u0C40) \u0C15\u0C02\u0C1F\u0C47 ${changeTe} \u0C2A\u0C3E\u0C32\u0C41 \u0C24\u0C40\u0C38\u0C41\u0C15\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C30\u0C41.\n\u{1F95B} \u0C2E\u0C4A\u0C24\u0C4D\u0C24\u0C02 \u0C21\u0C46\u0C32\u0C3F\u0C35\u0C30\u0C40 \u0C2A\u0C3E\u0C32\u0C41: *${totQty} \u0C32\u0C40\u0C1F\u0C30\u0C4D\u0C32\u0C41*\n\u0C27\u0C28\u0C4D\u0C2F\u0C35\u0C3E\u0C26\u0C3E\u0C32\u0C41!`
     return ['https:/', 'wa.me', '91' + clean].join('/') + '?text=' + encodeURIComponent(text)
   }
 
   const deliveredCount = Object.values(deliveries).filter(i => i.DeliveryStatus === 'Delivered').length
   const undeliveredCount = Object.values(deliveries).filter(i => i.DeliveryStatus === 'Undelivered').length
-  const totalLitres = Object.values(deliveries).reduce((s, i) => s + (i.DeliveryStatus === 'Delivered' ? Number(i.MilkQuantity || 0) : 0), 0)
+  const totalLitres = Object.values(deliveries).reduce(
+    (s, i) => s + (i.DeliveryStatus === 'Delivered' ? Number(i.MilkQuantity || 0) : 0),
+    0
+  )
 
   const qtyChangedCustomers = customers
     .filter(c => {
@@ -233,206 +268,560 @@ export default function DeliveryEntry() {
     )
   }, [customers, search])
 
-  const nextWaCust = waModalList.find(c => String(c.MobileNumber || '').replace(/\D/g, '').length >= 10 && !waSentIds[c.CustomerID])
-  const nextQtyCust = qtyModalList.find(c => String(c.MobileNumber || '').replace(/\D/g, '').length >= 10 && !qtySentIds[c.CustomerID])
+  const nextWaCust = waModalList.find(
+    c => String(c.MobileNumber || '').replace(/\D/g, '').length >= 10 && !waSentIds[c.CustomerID]
+  )
+  const nextQtyCust = qtyModalList.find(
+    c => String(c.MobileNumber || '').replace(/\D/g, '').length >= 10 && !qtySentIds[c.CustomerID]
+  )
 
   return (
-    <div className="delivery-page">
-      <div className="delivery-header">
-        <div>
-          <h2>Daily Delivery</h2>
-          <p>Customer / Reference Name with Default &amp; Today&apos;s Milk (0.25L − / +)</p>
-        </div>
-      </div>
+    <div className="min-h-screen bg-slate-100 text-slate-800 pb-24 font-sans">
+      <div className="max-w-7xl mx-auto px-2 sm:px-4 pt-2 space-y-4">
+        {/* 1. EXECUTIVE NAVY + GOLD HEADER & SLICERS */}
+        <div
+          className="rounded-xl shadow-md px-5 py-4 text-white border-b-4 relative"
+          style={{
+            background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)',
+            borderBottomColor: '#f2c811'
+          }}
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-sky-200">
+                <span>Route Dispatch &amp; Daily Sheet</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${
+                    completed
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                      : 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
+                  }`}
+                >
+                  {completed ? 'COMPLETED & LOCKED' : 'LIVE ENTRY'}
+                </span>
+              </div>
+              <h1 style={{ color: '#ffffff', margin: '2px 0 0' }} className="text-lg sm:text-xl font-bold tracking-tight">
+                Daily Delivery Operations
+              </h1>
+            </div>
 
-      <div className="delivery-controls">
-        <div>
-          <label>Delivery Date</label>
-          <input type="date" value={deliveryDate} onChange={e => setDeliveryDate(e.target.value)} />
-        </div>
-        <div>
-          <label>Session</label>
-          <div className="session-pill-group">
-            <button type="button" className={`session-pill ${session === 'Morning' ? 'active-morning' : ''}`} onClick={() => setSession('Morning')}>🌅 Morning</button>
-            <button type="button" className={`session-pill ${session === 'Evening' ? 'active-evening' : ''}`} onClick={() => setSession('Evening')}>🌆 Evening</button>
+            {/* Slicers: Session, Date, Search */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg bg-slate-900/60 p-1 border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setSession('Morning')}
+                  className={`px-3 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
+                    session === 'Morning'
+                      ? 'bg-[#f2c811] text-slate-950 shadow-xs'
+                      : 'text-slate-200 hover:text-white'
+                  }`}
+                >
+                  {'\u2600\uFE0F'} Morning
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSession('Evening')}
+                  className={`px-3 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
+                    session === 'Evening'
+                      ? 'bg-[#f2c811] text-slate-950 shadow-xs'
+                      : 'text-slate-200 hover:text-white'
+                  }`}
+                >
+                  {'\u{1F319}'} Evening
+                </button>
+              </div>
+
+              <input
+                type="date"
+                value={deliveryDate}
+                onChange={e => setDeliveryDate(e.target.value)}
+                className="bg-slate-900/75 border border-white/15 text-white text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#f2c811]"
+              />
+
+              <input
+                type="text"
+                placeholder="Search name or reference..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="bg-slate-900/75 border border-white/15 text-white placeholder-slate-400 text-xs font-medium rounded-lg px-3 py-1.5 w-48 sm:w-56 focus:outline-none focus:ring-2 focus:ring-[#f2c811]"
+              />
+            </div>
           </div>
         </div>
-        <div>
-          <label>Search Customer / Reference</label>
-          <input type="text" placeholder="🔍 Type name or reference..." value={search} onChange={e => setSearch(e.target.value)} />
+
+        {/* 2. TOP 4 EXECUTIVE KPI CARDS */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="bg-white rounded-xl p-3.5 shadow-xs border border-slate-200/80">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Route Customers</div>
+            <div className="text-2xl font-extrabold text-slate-900 mt-1">{customers.length}</div>
+            <div className="text-[11px] font-medium text-sky-700 mt-0.5">{session} shift route</div>
+          </div>
+
+          <div className="bg-white rounded-xl p-3.5 shadow-xs border border-slate-200/80">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Delivered</div>
+            <div className="text-2xl font-extrabold text-emerald-600 mt-1">{deliveredCount}</div>
+            <div className="text-[11px] font-medium text-emerald-700 mt-0.5">
+              {customers.length > 0 ? Math.round((deliveredCount / customers.length) * 100) : 0}% route completed
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl p-3.5 shadow-xs border border-slate-200/80">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Undelivered</div>
+            <div className="text-2xl font-extrabold text-rose-600 mt-1">{undeliveredCount}</div>
+            <div className="text-[11px] font-medium text-rose-600 mt-0.5">Skipped / Absent today</div>
+          </div>
+
+          <div className="bg-white rounded-xl p-3.5 shadow-xs border border-slate-200/80">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Milk</div>
+            <div className="text-2xl font-extrabold text-sky-700 mt-1">{totalLitres.toFixed(2)} L</div>
+            <div className="text-[11px] font-medium text-slate-500 mt-0.5">
+              {qtyChangedCustomers.length} quantity adjustments
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div className="delivery-summary" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-        <div className="summary-box"><span>Route</span><strong>{customers.length}</strong></div>
-        <div className="summary-box delivered-box"><span>Delivered</span><strong>{deliveredCount}</strong></div>
-        <div className="summary-box undelivered-box"><span>Undelivered</span><strong>{undeliveredCount}</strong></div>
-        <div className="summary-box"><span>Total Milk</span><strong style={{ color: '#0f766e' }}>{totalLitres.toFixed(2)} L</strong></div>
-      </div>
-
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
-        {undeliveredCount > 0 && (
-          <button type="button" onClick={() => setWaModalList(customers.filter(c => deliveries[c.CustomerID]?.DeliveryStatus === 'Undelivered'))} style={{ flex: 1, minWidth: '220px', padding: '10px 14px', background: '#15803d', color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, cursor: 'pointer' }}>
-            💬 Send Undelivered Alerts ({undeliveredCount})
-          </button>
+        {/* 3. WHATSAPP ALERT BANNERS */}
+        {(undeliveredCount > 0 || qtyChangedCustomers.length > 0) && (
+          <div className="flex flex-wrap gap-2.5">
+            {undeliveredCount > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setWaModalList(customers.filter(c => deliveries[c.CustomerID]?.DeliveryStatus === 'Undelivered'))
+                }
+                className="flex-1 min-w-[230px] px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-extrabold shadow-xs cursor-pointer transition"
+              >
+                {'\u{1F4AC}'} Send Undelivered Alerts ({undeliveredCount})
+              </button>
+            )}
+            {qtyChangedCustomers.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQtySentIds({})
+                  setQtyModalList(qtyChangedCustomers)
+                }}
+                className="flex-1 min-w-[230px] px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold shadow-xs cursor-pointer transition"
+              >
+                {'\u{1F95B}'} Send Extra / Less Alerts ({qtyChangedCustomers.length})
+              </button>
+            )}
+          </div>
         )}
-        {qtyChangedCustomers.length > 0 && (
-          <button type="button" onClick={() => { setQtySentIds({}); setQtyModalList(qtyChangedCustomers) }} style={{ flex: 1, minWidth: '220px', padding: '10px 14px', background: '#d97706', color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, cursor: 'pointer' }}>
-            🥛 Send Extra / Less Alerts ({qtyChangedCustomers.length})
-          </button>
+
+        {/* 4. STATUS BANNER */}
+        {message && (
+          <div className="px-4 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs font-bold flex items-center justify-between">
+            <span>{message}</span>
+            <span className="text-[10px] uppercase tracking-wider text-sky-600 font-extrabold">
+              {deliveryDate} &bull; {session}
+            </span>
+          </div>
+        )}
+
+        {/* 5. CUSTOMER DELIVERY CARDS */}
+        {loading ? (
+          <div className="bg-white rounded-xl p-10 text-center text-xs font-semibold text-slate-500 border border-slate-200">
+            Loading customers...
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {filteredCustomers.map((customer, index) => {
+                const item = deliveries[customer.CustomerID]
+                if (!item) return null
+                const isUndelivered = item.DeliveryStatus === 'Undelivered'
+                const defQty = Number(customer.DefaultMilkQuantity ?? 0)
+                const curQty = Number(item.MilkQuantity ?? 0)
+                const diff = Number((curQty - defQty).toFixed(2))
+                const amt = isUndelivered ? 0 : curQty * Number(customer.MilkRate || 0)
+                const noteOpen = Boolean(openNoteIds[customer.CustomerID] || item.Notes)
+
+                return (
+                  <div
+                    key={customer.CustomerID}
+                    className={`bg-white rounded-xl p-4 shadow-xs border transition ${
+                      isUndelivered
+                        ? 'border-l-4 border-l-rose-500 border-rose-200/80 bg-rose-50/20'
+                        : 'border-l-4 border-l-emerald-500 border-slate-200/80 hover:border-sky-300'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-md bg-[#0f172a] text-[#f2c811] font-mono text-[11px] font-extrabold">
+                            #{customer.RouteOrder || index + 1}
+                          </span>
+                          <strong className="text-[15px] font-extrabold text-slate-900 truncate">
+                            {customer.CustomerName}
+                          </strong>
+                          {customer.ReferenceName && (
+                            <span className="text-[11.5px] font-bold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">
+                              {customer.ReferenceName}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-1.5 flex items-center gap-2 flex-wrap text-xs text-slate-500">
+                          <span>
+                            Default: <strong className="text-slate-800">{defQty} L</strong>
+                          </span>
+                          <span>&bull;</span>
+                          <span>
+                            Today:{' '}
+                            <strong className={isUndelivered ? 'text-rose-600' : 'text-emerald-700'}>
+                              {isUndelivered ? '0 L' : `${curQty} L`}
+                            </strong>
+                          </span>
+                          {!isUndelivered && diff !== 0 && (
+                            <span
+                              className={`font-extrabold text-[11px] px-1.5 py-0.5 rounded ${
+                                diff > 0 ? 'bg-violet-100 text-violet-700' : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {diff > 0 ? `+${diff}L` : `${diff}L`}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={completed}
+                        onClick={() =>
+                          updateDelivery(
+                            customer.CustomerID,
+                            'DeliveryStatus',
+                            isUndelivered ? 'Delivered' : 'Undelivered'
+                          )
+                        }
+                        className={`px-3 py-1.5 rounded-lg text-xs font-extrabold text-white shrink-0 cursor-pointer transition ${
+                          isUndelivered ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'
+                        }`}
+                      >
+                        {isUndelivered ? '\u2715 Undelivered' : '\u2713 Delivered'}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100 flex-wrap">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={completed}
+                          onClick={() => stepQuantity(customer.CustomerID, -0.25)}
+                          className="w-9 h-8 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 font-black text-base text-slate-700 cursor-pointer"
+                        >
+                          &minus;
+                        </button>
+                        <span
+                          className={`min-w-[64px] text-center font-extrabold text-sm px-2 py-1 rounded-lg border ${
+                            isUndelivered
+                              ? 'bg-rose-50 border-rose-200 text-rose-600'
+                              : 'bg-slate-50 border-slate-200 text-slate-900'
+                          }`}
+                        >
+                          {isUndelivered ? '0 L' : `${curQty} L`}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={completed}
+                          onClick={() => stepQuantity(customer.CustomerID, 0.25)}
+                          className="w-9 h-8 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 font-black text-base text-slate-700 cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {!isUndelivered && defQty > 0 && curQty !== defQty && (
+                          <a
+                            href={buildQtyChangeWaUrl({ ...customer, MilkQuantity: curQty })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`no-underline px-2.5 py-1 rounded-md text-white text-[11px] font-bold ${
+                              diff > 0 ? 'bg-amber-600' : 'bg-sky-600'
+                            }`}
+                          >
+                            {'\u{1F4AC}'} WA
+                          </a>
+                        )}
+                        {customer.MobileNumber && (
+                          <a
+                            href={`tel:${customer.MobileNumber}`}
+                            className="no-underline px-2 py-1 rounded-md bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold"
+                          >
+                            {'\u{1F4DE}'}
+                          </a>
+                        )}
+                        {!completed && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenNoteIds(p => ({ ...p, [customer.CustomerID]: !p[customer.CustomerID] }))
+                            }
+                            className="px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer"
+                          >
+                            {'\u{1F4DD}'}
+                          </button>
+                        )}
+                        <strong className="text-sm font-extrabold text-slate-900 min-w-[68px] text-right">
+                          {'\u20B9'}{amt.toFixed(2)}
+                        </strong>
+                      </div>
+                    </div>
+
+                    {noteOpen && (
+                      <div className="mt-2.5">
+                        <input
+                          type="text"
+                          placeholder="Optional note..."
+                          value={item.Notes}
+                          disabled={completed}
+                          onChange={e => updateDelivery(customer.CustomerID, 'Notes', e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* 6. EXECUTIVE ACTION BAR */}
+            <div className="bg-slate-900 rounded-xl p-3 shadow-lg border-t-2 border-[#f2c811] flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={saveDeliveries}
+                disabled={saving || loading || completed || customers.length === 0}
+                className="flex-1 min-w-[160px] py-2.5 px-4 rounded-lg bg-[#0b4a8c] hover:bg-sky-700 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition"
+              >
+                {saving ? 'Saving...' : '\u{1F4BE} Save Deliveries'}
+              </button>
+              <button
+                type="button"
+                onClick={completeSession}
+                disabled={saving || completed || customers.length === 0}
+                className="flex-1 min-w-[160px] py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition"
+              >
+                {'\u2705'} Complete Session
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* 7. COMPLETED LOCKED NOTICE */}
+        {completed && (
+          <div className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-extrabold text-amber-900">
+              {'\u{1F512}'} This delivery session is completed and locked.
+            </span>
+            <button
+              type="button"
+              onClick={reopenSession}
+              disabled={saving}
+              className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold cursor-pointer transition"
+            >
+              {'\u{1F513}'} Reopen Session for Re-Entry
+            </button>
+          </div>
         )}
       </div>
 
-      {message && <div className="delivery-message">{message}</div>}
-      {loading ? <p>Loading customers...</p> : (
-        <>
-          <div className="delivery-customer-list">
-            {filteredCustomers.map((customer, index) => {
-              const item = deliveries[customer.CustomerID]
-              if (!item) return null
-              const isUndelivered = item.DeliveryStatus === 'Undelivered'
-              const defQty = Number(customer.DefaultMilkQuantity ?? 0)
-              const curQty = Number(item.MilkQuantity ?? 0)
-              const diff = Number((curQty - defQty).toFixed(2))
-              const amt = isUndelivered ? 0 : curQty * Number(customer.MilkRate || 0)
-              const noteOpen = Boolean(openNoteIds[customer.CustomerID] || item.Notes)
-
-              return (
-                <div key={customer.CustomerID} className={`delivery-card ${isUndelivered ? 'undelivered-card' : 'delivered-card'}`} style={{ padding: '14px 16px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        <span className="route-number">#{customer.RouteOrder || index + 1}</span>
-                        <strong style={{ fontSize: '16px', color: '#0f172a' }}>{customer.CustomerName}</strong>
-                        {customer.ReferenceName && (
-                          <span style={{ fontSize: '13px', fontWeight: 700, color: '#0f766e', background: '#f0fdfa', padding: '1px 7px', borderRadius: '6px', border: '1px solid #99f6e4' }}>
-                            {customer.ReferenceName}
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ marginTop: '5px', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', fontSize: '13px', color: '#475569' }}>
-                        <span>Default: <strong style={{ color: '#0f172a' }}>{defQty} L</strong></span>
-                        <span>•</span>
-                        <span>Today: <strong style={{ color: isUndelivered ? '#dc2626' : '#15803d' }}>{isUndelivered ? '0 L' : `${curQty} L`}</strong></span>
-                        {!isUndelivered && diff !== 0 && (
-                          <span style={{ fontWeight: 800, fontSize: '11.5px', color: diff > 0 ? '#b45309' : '#0369a1', background: diff > 0 ? '#fef3c7' : '#e0f2fe', padding: '1px 6px', borderRadius: '5px' }}>
-                            {diff > 0 ? `+${diff}L` : `${diff}L`}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={completed}
-                      onClick={() => updateDelivery(customer.CustomerID, 'DeliveryStatus', isUndelivered ? 'Delivered' : 'Undelivered')}
-                      style={{ padding: '7px 12px', borderRadius: '8px', border: 'none', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer', flexShrink: 0, background: isUndelivered ? '#dc2626' : '#16a34a', color: '#fff' }}
-                    >
-                      {isUndelivered ? '✕ Undelivered' : '✓ Delivered'}
-                    </button>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginTop: '10px', paddingTop: '10px', borderTop: '1px solid #f1f5f9', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <button type="button" disabled={completed} onClick={() => stepQuantity(customer.CustomerID, -0.25)} style={{ width: '38px', height: '34px', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#f8fafc', fontWeight: 900, fontSize: '18px', cursor: 'pointer' }}>−</button>
-                      <span style={{ minWidth: '62px', textAlign: 'center', fontWeight: 800, fontSize: '15px', color: isUndelivered ? '#dc2626' : '#0f172a', background: '#f8fafc', padding: '5px 8px', borderRadius: '7px', border: '1px solid #e2e8f0' }}>
-                        {isUndelivered ? '0 L' : `${curQty} L`}
-                      </span>
-                      <button type="button" disabled={completed} onClick={() => stepQuantity(customer.CustomerID, 0.25)} style={{ width: '38px', height: '34px', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#f8fafc', fontWeight: 900, fontSize: '18px', cursor: 'pointer' }}>+</button>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      {!isUndelivered && defQty > 0 && curQty !== defQty && (
-                        <a href={buildQtyChangeWaUrl({ ...customer, MilkQuantity: curQty })} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', padding: '5px 9px', background: diff > 0 ? '#d97706' : '#0284c7', color: '#fff', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700 }}>💬 WA</a>
-                      )}
-                      {customer.MobileNumber && (
-                        <a href={`tel:${customer.MobileNumber}`} style={{ textDecoration: 'none', padding: '5px 8px', background: '#e0f2fe', color: '#0369a1', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700 }}>📞</a>
-                      )}
-                      {!completed && (
-                        <button type="button" onClick={() => setOpenNoteIds(p => ({ ...p, [customer.CustomerID]: !p[customer.CustomerID] }))} style={{ padding: '5px 8px', background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}>📝</button>
-                      )}
-                      <strong style={{ fontSize: '15.5px', color: '#0f4c2e', minWidth: '68px', textAlign: 'right' }}>₹{amt.toFixed(2)}</strong>
-                    </div>
-                  </div>
-
-                  {noteOpen && (
-                    <div style={{ marginTop: '8px' }}>
-                      <input type="text" placeholder="Optional note..." value={item.Notes} disabled={completed} onChange={e => updateDelivery(customer.CustomerID, 'Notes', e.target.value)} style={{ padding: '7px 10px', fontSize: '12.5px' }} />
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-          <div className="delivery-actions sticky-mobile-actions">
-            <button className="save-delivery-btn" onClick={saveDeliveries} disabled={saving || loading || completed || customers.length === 0}>
-              {saving ? 'Saving...' : '💾 Save Deliveries'}
-            </button>
-            <button className="complete-delivery-btn" onClick={completeSession} disabled={saving || completed || customers.length === 0}>
-              ✅ Complete Session
-            </button>
-          </div>
-        </>
-      )}
-
-      {completed && (
-        <div className="completed-notice" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <span>🔒 This delivery session is completed and locked.</span>
-          <button type="button" onClick={reopenSession} disabled={saving} style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#d97706', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>
-            🔓 Reopen Session for Re-Entry
-          </button>
-        </div>
-      )}
-
+      {/* UNDELIVERED WHATSAPP MODAL (Executive Theme) */}
       {waModalList.length > 0 && (
-        <div className="customer-modal-overlay" onClick={() => { setWaModalList([]); if (window._pendingQtyAlerts?.length) { setQtySentIds({}); setQtyModalList(window._pendingQtyAlerts); window._pendingQtyAlerts = null } }}>
-          <div className="customer-modal" style={{ maxWidth: '520px' }} onClick={e => e.stopPropagation()}>
-            <div className="customer-modal-header">
-              <h2>💬 Undelivered Telugu WhatsApp Alerts ({waModalList.length})</h2>
-              <button type="button" onClick={() => { setWaModalList([]); if (window._pendingQtyAlerts?.length) { setQtySentIds({}); setQtyModalList(window._pendingQtyAlerts); window._pendingQtyAlerts = null } }}>✕</button>
+        <div
+          style={{ zIndex: 9999 }}
+          className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3"
+          onClick={() => {
+            setWaModalList([])
+            if (window._pendingQtyAlerts?.length) {
+              setQtySentIds({})
+              setQtyModalList(window._pendingQtyAlerts)
+              window._pendingQtyAlerts = null
+            }
+          }}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200"
+            onClick={e => e.stopPropagation()}
+          >
+            <div
+              className="px-4 py-3 text-white flex items-center justify-between border-b-4"
+              style={{
+                background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)',
+                borderBottomColor: '#f2c811'
+              }}
+            >
+              <h2 style={{ color: '#fff', margin: 0 }} className="text-sm font-extrabold">
+                {'\u{1F4AC}'} Undelivered Telugu WhatsApp Alerts ({waModalList.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setWaModalList([])
+                  if (window._pendingQtyAlerts?.length) {
+                    setQtySentIds({})
+                    setQtyModalList(window._pendingQtyAlerts)
+                    window._pendingQtyAlerts = null
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-900/70 text-[#f2c811] text-xs font-extrabold cursor-pointer"
+              >
+                {'\u2715'}
+              </button>
             </div>
-            {nextWaCust ? (
-              <div style={{ background: '#f0fdf4', border: '1px solid #86efac', padding: '10px 12px', borderRadius: '10px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ color: '#15803d' }}>Next: {nextWaCust.CustomerName}</strong>
-                <a href={buildUndeliveredWaUrl(nextWaCust)} target="_blank" rel="noopener noreferrer" onClick={() => setWaSentIds(p => ({ ...p, [nextWaCust.CustomerID]: true }))} style={{ textDecoration: 'none', padding: '7px 14px', background: '#15803d', color: '#fff', borderRadius: '8px', fontWeight: 700 }}>▶ Send Next</a>
-              </div>
-            ) : <div style={{ background: '#dcfce7', color: '#15803d', padding: '10px', borderRadius: '8px', fontWeight: 700, marginBottom: '12px' }}>✅ అందరికీ పంపడం పూర్తయింది!</div>}
-            <div style={{ display: 'grid', gap: '8px', maxHeight: '50vh', overflowY: 'auto' }}>
-              {waModalList.map((c, idx) => (
-                <div key={c.CustomerID} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', background: waSentIds[c.CustomerID] ? '#f0fdf4' : '#fff' }}>
-                  <div><strong>{idx + 1}. {c.CustomerName}</strong><div style={{ fontSize: '12px', color: '#64748b' }}>{c.MobileNumber || 'No Mobile'}</div></div>
-                  {String(c.MobileNumber || '').replace(/\D/g, '').length >= 10 && (
-                    <a href={buildUndeliveredWaUrl(c)} target="_blank" rel="noopener noreferrer" onClick={() => setWaSentIds(p => ({ ...p, [c.CustomerID]: true }))} style={{ textDecoration: 'none', padding: '6px 12px', borderRadius: '7px', fontWeight: 700, background: waSentIds[c.CustomerID] ? '#dcfce7' : '#0f766e', color: waSentIds[c.CustomerID] ? '#15803d' : '#fff' }}>{waSentIds[c.CustomerID] ? '✓ Sent' : '💬 Send'}</a>
-                  )}
+
+            <div className="p-4">
+              {nextWaCust ? (
+                <div className="bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 rounded-xl mb-3 flex items-center justify-between">
+                  <strong className="text-xs text-emerald-800">Next: {nextWaCust.CustomerName}</strong>
+                  <a
+                    href={buildUndeliveredWaUrl(nextWaCust)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setWaSentIds(p => ({ ...p, [nextWaCust.CustomerID]: true }))}
+                    className="no-underline px-3.5 py-1.5 bg-emerald-700 text-white rounded-lg text-xs font-extrabold"
+                  >
+                    {'\u25B6'} Send Next
+                  </a>
                 </div>
-              ))}
+              ) : (
+                <div className="bg-emerald-100 text-emerald-800 px-3 py-2 rounded-xl text-xs font-extrabold mb-3">
+                  {'\u2705'} {'\u0C05\u0C02\u0C26\u0C30\u0C3F\u0C15\u0C40 \u0C2A\u0C02\u0C2A\u0C21\u0C02 \u0C2A\u0C42\u0C30\u0C4D\u0C24\u0C2F\u0C3F\u0C02\u0C26\u0C3F!'}
+                </div>
+              )}
+
+              <div className="grid gap-2 max-h-[50vh] overflow-y-auto">
+                {waModalList.map((c, idx) => (
+                  <div
+                    key={c.CustomerID}
+                    className={`flex items-center justify-between px-3 py-2 rounded-xl border ${
+                      waSentIds[c.CustomerID] ? 'bg-emerald-50/70 border-emerald-200' : 'bg-white border-slate-200'
+                    }`}
+                  >
+                    <div>
+                      <strong className="text-xs text-slate-900">
+                        {idx + 1}. {c.CustomerName}
+                      </strong>
+                      <div className="text-[11px] text-slate-500">{c.MobileNumber || 'No Mobile'}</div>
+                    </div>
+                    {String(c.MobileNumber || '').replace(/\D/g, '').length >= 10 && (
+                      <a
+                        href={buildUndeliveredWaUrl(c)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setWaSentIds(p => ({ ...p, [c.CustomerID]: true }))}
+                        className={`no-underline px-3 py-1.5 rounded-lg text-xs font-extrabold ${
+                          waSentIds[c.CustomerID]
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-[#0b4a8c] text-white'
+                        }`}
+                      >
+                        {waSentIds[c.CustomerID] ? '\u2713 Sent' : '\u{1F4AC} Send'}
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
       )}
 
+      {/* EXTRA / LESS MILK WHATSAPP MODAL (Executive Theme) */}
       {qtyModalList.length > 0 && (
-        <div className="customer-modal-overlay" onClick={() => setQtyModalList([])}>
-          <div className="customer-modal" style={{ maxWidth: '520px' }} onClick={e => e.stopPropagation()}>
-            <div className="customer-modal-header">
-              <h2>🥛 Extra / Less Milk Alerts ({qtyModalList.length})</h2>
-              <button type="button" onClick={() => setQtyModalList([])}>✕</button>
+        <div
+          style={{ zIndex: 9999 }}
+          className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3"
+          onClick={() => setQtyModalList([])}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200"
+            onClick={e => e.stopPropagation()}
+          >
+            <div
+              className="px-4 py-3 text-white flex items-center justify-between border-b-4"
+              style={{
+                background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)',
+                borderBottomColor: '#f2c811'
+              }}
+            >
+              <h2 style={{ color: '#fff', margin: 0 }} className="text-sm font-extrabold">
+                {'\u{1F95B}'} Extra / Less Milk Alerts ({qtyModalList.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setQtyModalList([])}
+                className="px-2.5 py-1 rounded-lg bg-slate-900/70 text-[#f2c811] text-xs font-extrabold cursor-pointer"
+              >
+                {'\u2715'}
+              </button>
             </div>
-            {nextQtyCust ? (
-              <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', padding: '10px 12px', borderRadius: '10px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ color: '#b45309' }}>Next: {nextQtyCust.CustomerName} ({nextQtyCust.Diff > 0 ? `+${nextQtyCust.Diff}L` : `${nextQtyCust.Diff}L`})</strong>
-                <a href={buildQtyChangeWaUrl(nextQtyCust)} target="_blank" rel="noopener noreferrer" onClick={() => setQtySentIds(p => ({ ...p, [nextQtyCust.CustomerID]: true }))} style={{ textDecoration: 'none', padding: '7px 14px', background: '#d97706', color: '#fff', borderRadius: '8px', fontWeight: 700 }}>▶ Send Next</a>
-              </div>
-            ) : <div style={{ background: '#dcfce7', color: '#15803d', padding: '10px', borderRadius: '8px', fontWeight: 700, marginBottom: '12px' }}>✅ అందరికీ పంపడం పూర్తయింది!</div>}
-            <div style={{ display: 'grid', gap: '8px', maxHeight: '50vh', overflowY: 'auto' }}>
-              {qtyModalList.map((c, idx) => (
-                <div key={c.CustomerID} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', background: qtySentIds[c.CustomerID] ? '#f0fdf4' : '#fff' }}>
-                  <div><strong>{idx + 1}. {c.CustomerName}</strong> <span style={{ fontSize: '12px', fontWeight: 700, color: c.Diff > 0 ? '#d97706' : '#0284c7' }}>({c.Diff > 0 ? `+${c.Diff}L` : `${c.Diff}L`})</span><div style={{ fontSize: '12px', color: '#64748b' }}>Default: {c.DefaultMilkQuantity}L → Today: {c.MilkQuantity}L</div></div>
-                  {String(c.MobileNumber || '').replace(/\D/g, '').length >= 10 && (
-                    <a href={buildQtyChangeWaUrl(c)} target="_blank" rel="noopener noreferrer" onClick={() => setQtySentIds(p => ({ ...p, [c.CustomerID]: true }))} style={{ textDecoration: 'none', padding: '6px 12px', borderRadius: '7px', fontWeight: 700, background: qtySentIds[c.CustomerID] ? '#dcfce7' : '#d97706', color: qtySentIds[c.CustomerID] ? '#15803d' : '#fff' }}>{qtySentIds[c.CustomerID] ? '✓ Sent' : '💬 Send'}</a>
-                  )}
+
+            <div className="p-4">
+              {nextQtyCust ? (
+                <div className="bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl mb-3 flex items-center justify-between">
+                  <strong className="text-xs text-amber-800">
+                    Next: {nextQtyCust.CustomerName} ({nextQtyCust.Diff > 0 ? `+${nextQtyCust.Diff}L` : `${nextQtyCust.Diff}L`})
+                  </strong>
+                  <a
+                    href={buildQtyChangeWaUrl(nextQtyCust)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setQtySentIds(p => ({ ...p, [nextQtyCust.CustomerID]: true }))}
+                    className="no-underline px-3.5 py-1.5 bg-amber-600 text-white rounded-lg text-xs font-extrabold"
+                  >
+                    {'\u25B6'} Send Next
+                  </a>
                 </div>
-              ))}
+              ) : (
+                <div className="bg-emerald-100 text-emerald-800 px-3 py-2 rounded-xl text-xs font-extrabold mb-3">
+                  {'\u2705'} {'\u0C05\u0C02\u0C26\u0C30\u0C3F\u0C15\u0C40 \u0C2A\u0C02\u0C2A\u0C21\u0C02 \u0C2A\u0C42\u0C30\u0C4D\u0C24\u0C2F\u0C3F\u0C02\u0C26\u0C3F!'}
+                </div>
+              )}
+
+              <div className="grid gap-2 max-h-[50vh] overflow-y-auto">
+                {qtyModalList.map((c, idx) => (
+                  <div
+                    key={c.CustomerID}
+                    className={`flex items-center justify-between px-3 py-2 rounded-xl border ${
+                      qtySentIds[c.CustomerID] ? 'bg-emerald-50/70 border-emerald-200' : 'bg-white border-slate-200'
+                    }`}
+                  >
+                    <div>
+                      <strong className="text-xs text-slate-900">
+                        {idx + 1}. {c.CustomerName}
+                      </strong>{' '}
+                      <span
+                        className={`text-[11px] font-extrabold ${
+                          c.Diff > 0 ? 'text-violet-700' : 'text-amber-700'
+                        }`}
+                      >
+                        ({c.Diff > 0 ? `+${c.Diff}L` : `${c.Diff}L`})
+                      </span>
+                      <div className="text-[11px] text-slate-500">
+                        Default: {c.DefaultMilkQuantity}L &rarr; Today: {c.MilkQuantity}L
+                      </div>
+                    </div>
+                    {String(c.MobileNumber || '').replace(/\D/g, '').length >= 10 && (
+                      <a
+                        href={buildQtyChangeWaUrl(c)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setQtySentIds(p => ({ ...p, [c.CustomerID]: true }))}
+                        className={`no-underline px-3 py-1.5 rounded-lg text-xs font-extrabold ${
+                          qtySentIds[c.CustomerID]
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-amber-600 text-white'
+                        }`}
+                      >
+                        {qtySentIds[c.CustomerID] ? '\u2713 Sent' : '\u{1F4AC} Send'}
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
