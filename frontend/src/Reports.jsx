@@ -2,24 +2,14 @@ import { API_URL, TELUGU_MONTHS } from './utils/dairyShared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import DeliveryHistory from './DeliveryHistory'
 
-function getCustomerShift(c) {
-  const raw = String(c?.DeliveryShift || c?.DeliveryTime || c?.Shift || '').trim().toLowerCase()
-  if (raw.includes('both')) return 'BOTH'
-  if (raw.includes('evening') || raw === 'pm') return 'EVENING'
-  if (raw.includes('morning') || raw === 'am') return 'MORNING'
-  const hasM = Number(c?.MorningSequence || 0) > 0
-  const hasE = Number(c?.EveningSequence || 0) > 0
-  if (hasM && hasE) return 'BOTH'
-  if (hasE) return 'EVENING'
-  return 'MORNING'
-}
-
 export default function Reports({ onNavigate }) {
   const now = new Date()
   const [year, setYear] = useState(now.getFullYear())
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [routeFilter, setRouteFilter] = useState('ALL')
   const [customers, setCustomers] = useState([])
+  const [morningIds, setMorningIds] = useState(new Set())
+  const [eveningIds, setEveningIds] = useState(new Set())
   const [monthlyRows, setMonthlyRows] = useState([])
   const [trendsData, setTrendsData] = useState([])
   const [search, setSearch] = useState('')
@@ -32,23 +22,22 @@ export default function Reports({ onNavigate }) {
     setLoading(true)
     try {
       const mCount = Math.max(1, (year - 2026) * 12 + (month - 10) + 1)
-      const [custRes, sumRes, billRes, ovRes, trRes] = await Promise.all([
-        fetch(`${API_URL}/customers`),
+      const [sumRes, mRes, eRes, billRes, ovRes, trRes] = await Promise.all([
         fetch(`${API_URL}/customers-summary`),
+        fetch(`${API_URL}/routes/morning`),
+        fetch(`${API_URL}/routes/evening`),
         fetch(`${API_URL}/billing/monthly-summary/${year}/${month}`),
         fetch(`${API_URL}/reports/monthly-overview/${year}/${month}`),
         fetch(`${API_URL}/reports/trends?year=${year}&month=${month}&months=${mCount}`)
       ])
-      const fullCusts = custRes.ok ? await custRes.json() : []
-      const sumCusts = sumRes.ok ? await sumRes.json() : []
-
-      // Merge full customer shift/sequence fields with summary balance fields
-      const fullMap = {}
-      if (Array.isArray(fullCusts)) fullCusts.forEach(fc => { fullMap[fc.CustomerID] = fc })
-      if (Array.isArray(sumCusts) && sumCusts.length > 0) {
-        setCustomers(sumCusts.map(sc => ({ ...(fullMap[sc.CustomerID] || {}), ...sc })))
-      } else if (Array.isArray(fullCusts)) {
-        setCustomers(fullCusts)
+      if (sumRes.ok) setCustomers(await sumRes.json())
+      if (mRes.ok) {
+        const mList = await mRes.json()
+        setMorningIds(new Set((Array.isArray(mList) ? mList : []).map(x => Number(x.CustomerID))))
+      }
+      if (eRes.ok) {
+        const eList = await eRes.json()
+        setEveningIds(new Set((Array.isArray(eList) ? eList : []).map(x => Number(x.CustomerID))))
       }
 
       const billJson = billRes.ok ? await billRes.json() : {}
@@ -61,7 +50,7 @@ export default function Reports({ onNavigate }) {
         setMonthlyRows(bRows.map(x => {
           const ov = ovMap[x.CustomerID] || {}
           const billQty = Number(x.Bill?.MilkQuantity || 0)
-          const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? 0)
+          const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? ov.MilkLitres ?? 0)
           const billPaid = Number(x.Bill?.AmountPaid || 0)
           const ovPaid = Number(ov.AmountPaid || 0)
           return {
@@ -80,7 +69,7 @@ export default function Reports({ onNavigate }) {
       } else {
         setMonthlyRows(Array.isArray(ovJson) ? ovJson.map(o => ({
           ...o,
-          MilkQuantity: Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? 0),
+          MilkQuantity: Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? o.MilkLitres ?? 0),
           BillObj: null
         })) : [])
       }
@@ -92,6 +81,15 @@ export default function Reports({ onNavigate }) {
   }
 
   useEffect(() => { loadReports() }, [year, month])
+
+  function resolveShift(cid) {
+    const idNum = Number(cid)
+    const inM = morningIds.has(idNum)
+    const inE = eveningIds.has(idNum)
+    if (inM && inE) return 'BOTH'
+    if (inE) return 'EVENING'
+    return 'MORNING'
+  }
 
   const isCurrentUnfinalizedMonth = useMemo(() => {
     const d = new Date()
@@ -105,12 +103,12 @@ export default function Reports({ onNavigate }) {
     let morning = 0
     let evening = 0
     active.forEach(c => {
-      const sh = getCustomerShift(c)
+      const sh = resolveShift(c.CustomerID)
       if (sh === 'MORNING' || sh === 'BOTH') morning += 1
       if (sh === 'EVENING' || sh === 'BOTH') evening += 1
     })
     return { active: active.length, morning, evening }
-  }, [customers])
+  }, [customers, morningIds, eveningIds])
 
   const mergedRows = useMemo(() => {
     const custMap = {}
@@ -122,7 +120,7 @@ export default function Reports({ onNavigate }) {
     return allIds.map(cid => {
       const c = custMap[cid] || {}
       const r = mMap[cid] || {}
-      const shift = getCustomerShift(c)
+      const shift = resolveShift(cid)
       const milkQty = Number(r.MilkQuantity ?? r.TotalLitres ?? 0)
       const monthBill = (Number(r.MilkTotal ?? 0) + Number(r.VeenaPusaTotal ?? 0)) || Number(r.CurrentMonthBill ?? 0)
       const oldDue = Number(r.PreviousDue ?? 0)
@@ -151,7 +149,7 @@ export default function Reports({ onNavigate }) {
         FullCust: c.CustomerID ? c : r
       }
     }).sort((a, b) => String(a.CustomerCode).localeCompare(String(b.CustomerCode)))
-  }, [customers, monthlyRows, isCurrentUnfinalizedMonth])
+  }, [customers, monthlyRows, isCurrentUnfinalizedMonth, morningIds, eveningIds])
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -167,17 +165,27 @@ export default function Reports({ onNavigate }) {
     })
   }, [mergedRows, search, dueFilter, routeFilter])
 
-  const totals = useMemo(() => filteredRows.reduce((acc, r) => {
-    acc.litres += Number(r.MilkQuantity || 0)
-    acc.monthBill += r.MonthBill
-    acc.oldDue += r.OldDue
-    acc.paid += r.PaidAmt
-    if (r.NetDue > 0.01) {
-      acc.netDue += r.NetDue
-      acc.dueCustomers += 1
+  const totals = useMemo(() => {
+    const base = filteredRows.reduce((acc, r) => {
+      acc.litres += Number(r.MilkQuantity || 0)
+      acc.monthBill += r.MonthBill
+      acc.oldDue += r.OldDue
+      acc.paid += r.PaidAmt
+      if (r.NetDue > 0.01) {
+        acc.netDue += r.NetDue
+        acc.dueCustomers += 1
+      }
+      return acc
+    }, { litres: 0, monthBill: 0, oldDue: 0, paid: 0, netDue: 0, dueCustomers: 0 })
+
+    // Use trendsData current month point as fallback when unfinalized month rows show 0
+    if (routeFilter === 'ALL' && trendsData.length > 0) {
+      const latest = trendsData[trendsData.length - 1]
+      if (base.litres <= 0 && Number(latest?.MilkLitres || 0) > 0) base.litres = Number(latest.MilkLitres)
+      if (base.paid <= 0 && Number(latest?.Collected || 0) > 0) base.paid = Number(latest.Collected)
     }
-    return acc
-  }, { litres: 0, monthBill: 0, oldDue: 0, paid: 0, netDue: 0, dueCustomers: 0 }), [filteredRows])
+    return base
+  }, [filteredRows, trendsData, routeFilter])
 
   const topDebtors = useMemo(() => {
     return [...filteredRows]
@@ -212,7 +220,6 @@ export default function Reports({ onNavigate }) {
 
   return (
     <div style={{ display: 'grid', gap: '16px' }}>
-      {/* Executive Header + Route & Month Slicers */}
       <div style={{
         background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #0b4a8c 100%)',
         color: '#fff',
