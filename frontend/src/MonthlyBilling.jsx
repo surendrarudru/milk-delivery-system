@@ -259,8 +259,9 @@ export default function MonthlyBilling() {
       ctx.fillText(val, x + cardW / 2, cardsY + 67)
     })
 
-    const prevTotal = Math.max(0, Number(bill.PreviousOpeningBalance || 0)) + Math.max(0, Number(bill.PreviousMilkBalance || 0)) + Math.max(0, Number(bill.PreviousVeenaPusaBalance || 0))
-    const advTotal = Math.abs(Math.min(0, Number(bill.PreviousOpeningBalance || 0))) + Math.abs(Math.min(0, Number(bill.PreviousMilkBalance || 0))) + Math.abs(Math.min(0, Number(bill.PreviousVeenaPusaBalance || 0)))
+    const netPrev = Number(bill.PreviousOpeningBalance || 0) + Number(bill.PreviousMilkBalance || 0) + Number(bill.PreviousVeenaPusaBalance || 0)
+    const prevTotal = netPrev > 0 ? netPrev : 0
+    const advTotal = netPrev < 0 ? Math.abs(netPrev) : 0
     const extras = []
     if (Number(bill.VeenaPusaTotal || 0) > 0) extras.push(`\u0c35\u0c46\u0c28\u0c4d\u0c28\u0c2a\u0c42\u0c38: \u20b9 ${Number(bill.VeenaPusaTotal).toFixed(2)}`)
     if (prevTotal > 0) extras.push(`\u0c2a\u0c3e\u0c24 \u0c2c\u0c15\u0c3e\u0c2f\u0c3f: \u20b9 ${prevTotal.toFixed(2)}`)
