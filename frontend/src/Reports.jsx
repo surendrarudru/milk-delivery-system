@@ -486,7 +486,7 @@ export default function Reports({ onNavigate }) {
       </div>
 
       {/* 2x2 Visual Analytics Grid: (4) Revenue vs Collected vs Due, (1) Daily Milk Delivery Pulse, Top 5 Pending Balances, Vennapusa Report */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
         {/* 4. Current Month Revenue vs Collected vs Due - Pie Chart */}
         {(() => {
           const revVal = Math.max(0, Number(totals.monthBill || 0))
@@ -542,6 +542,78 @@ export default function Reports({ onNavigate }) {
             </div>
           )
         })()}
+
+        {/* Top 5 Pending Balances */}
+        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Top 5 Pending Balances</div>
+              <div style={{ fontSize: '11.5px', color: '#64748b' }}>Click any customer bar to inspect ledger</div>
+            </div>
+            <span style={{ fontSize: '11px', fontWeight: 800, color: '#dc2626', background: '#fef2f2', padding: '3px 8px', borderRadius: '6px' }}>Action Required</span>
+          </div>
+          {topDebtors.length === 0 ? (
+            <div style={{ padding: '28px 12px', textAlign: 'center', color: '#15803d', fontWeight: 800, background: '#f0fdf4', borderRadius: '10px' }}>
+              All accounts settled for this selection!
+            </div>
+          ) : (() => {
+            const maxD = Math.max(100, topDebtors[0].NetDue)
+            return (
+              <div style={{ display: 'grid', gap: '10px' }}>
+                {topDebtors.map(d => (
+                  <div key={d.CustomerID} onClick={() => setSelectedCustomer(d.FullCust)} style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: '8px', background: '#f8fafc', border: '1px solid #f1f5f9' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: 800, marginBottom: '4px' }}>
+                      <span style={{ color: '#0f172a' }}>{d.CustomerName} <span style={{ color: '#64748b', fontWeight: 600 }}>({d.CustomerCode})</span></span>
+                      <span style={{ color: '#dc2626' }}>&#8377;{d.NetDue.toFixed(0)}</span>
+                    </div>
+                    <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '99px', overflow: 'hidden' }}>
+                      <div style={{ width: `${Math.max(8, Math.round((d.NetDue / maxD) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #f59e0b 0%, #dc2626 100%)', borderRadius: '99px' }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          })()}
+        </div>
+
+        {/* Vennapusa Report */}
+        <div style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(217,119,6,0.05)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Vennapusa Report ({monthNames[month - 1]})</div>
+              <div style={{ fontSize: '11.5px', color: '#64748b' }}>Top butter buyers &amp; monthly totals</div>
+            </div>
+            <button type="button" onClick={() => focusMatrixWithFilter('VENNAPUSA')} style={{ fontSize: '11px', fontWeight: 800, color: '#b45309', background: '#fef3c7', border: 'none', padding: '4px 9px', borderRadius: '6px', cursor: 'pointer' }}>
+              Filter Table &darr;
+            </button>
+          </div>
+          {topVennapusa.length === 0 ? (
+            <div style={{ padding: '28px 12px', textAlign: 'center', color: '#92400e', fontWeight: 700, background: '#fffbeb', borderRadius: '10px', fontSize: '13px' }}>
+              No Vennapusa entries recorded in {monthNames[month - 1]} {year}.
+            </div>
+          ) : (() => {
+            const maxVp = Math.max(1, topVennapusa[0].VeenaPusaTotal || topVennapusa[0].VeenaPusaQty)
+            return (
+              <div style={{ display: 'grid', gap: '10px' }}>
+                {topVennapusa.map(v => {
+                  const val = v.VeenaPusaTotal || v.VeenaPusaQty
+                  return (
+                    <div key={v.CustomerID} onClick={() => setSelectedCustomer(v.FullCust)} style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: '8px', background: '#fffbeb', border: '1px solid #fef3c7' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: 800, marginBottom: '4px' }}>
+                        <span style={{ color: '#0f172a' }}>{v.CustomerName} <span style={{ color: '#64748b', fontWeight: 600 }}>({v.CustomerCode})</span></span>
+                        <span style={{ color: '#b45309' }}>{v.VeenaPusaQty.toFixed(2)} Kg &bull; &#8377;{v.VeenaPusaTotal.toFixed(0)}</span>
+                      </div>
+                      <div style={{ width: '100%', height: '8px', background: '#fde68a', borderRadius: '99px', overflow: 'hidden' }}>
+                        <div style={{ width: `${Math.max(10, Math.round((val / maxVp) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #f59e0b 0%, #b45309 100%)', borderRadius: '99px' }} />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })()}
+        </div>
+      </div>
 
         {/* 1. Daily Milk Delivery Pulse - Full-Width Crisp 3-Line Chart (Morning, Evening, Total Litres) */}
         <div style={{ gridColumn: '1 / -1', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '18px 20px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
@@ -663,78 +735,6 @@ export default function Reports({ onNavigate }) {
             )
           })()}
         </div>
-
-        {/* Top 5 Pending Balances */}
-        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <div>
-              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Top 5 Pending Balances</div>
-              <div style={{ fontSize: '11.5px', color: '#64748b' }}>Click any customer bar to inspect ledger</div>
-            </div>
-            <span style={{ fontSize: '11px', fontWeight: 800, color: '#dc2626', background: '#fef2f2', padding: '3px 8px', borderRadius: '6px' }}>Action Required</span>
-          </div>
-          {topDebtors.length === 0 ? (
-            <div style={{ padding: '28px 12px', textAlign: 'center', color: '#15803d', fontWeight: 800, background: '#f0fdf4', borderRadius: '10px' }}>
-              All accounts settled for this selection!
-            </div>
-          ) : (() => {
-            const maxD = Math.max(100, topDebtors[0].NetDue)
-            return (
-              <div style={{ display: 'grid', gap: '10px' }}>
-                {topDebtors.map(d => (
-                  <div key={d.CustomerID} onClick={() => setSelectedCustomer(d.FullCust)} style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: '8px', background: '#f8fafc', border: '1px solid #f1f5f9' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: 800, marginBottom: '4px' }}>
-                      <span style={{ color: '#0f172a' }}>{d.CustomerName} <span style={{ color: '#64748b', fontWeight: 600 }}>({d.CustomerCode})</span></span>
-                      <span style={{ color: '#dc2626' }}>&#8377;{d.NetDue.toFixed(0)}</span>
-                    </div>
-                    <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '99px', overflow: 'hidden' }}>
-                      <div style={{ width: `${Math.max(8, Math.round((d.NetDue / maxD) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #f59e0b 0%, #dc2626 100%)', borderRadius: '99px' }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )
-          })()}
-        </div>
-
-        {/* Vennapusa Report */}
-        <div style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(217,119,6,0.05)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <div>
-              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Vennapusa Report ({monthNames[month - 1]})</div>
-              <div style={{ fontSize: '11.5px', color: '#64748b' }}>Top butter buyers &amp; monthly totals</div>
-            </div>
-            <button type="button" onClick={() => focusMatrixWithFilter('VENNAPUSA')} style={{ fontSize: '11px', fontWeight: 800, color: '#b45309', background: '#fef3c7', border: 'none', padding: '4px 9px', borderRadius: '6px', cursor: 'pointer' }}>
-              Filter Table &darr;
-            </button>
-          </div>
-          {topVennapusa.length === 0 ? (
-            <div style={{ padding: '28px 12px', textAlign: 'center', color: '#92400e', fontWeight: 700, background: '#fffbeb', borderRadius: '10px', fontSize: '13px' }}>
-              No Vennapusa entries recorded in {monthNames[month - 1]} {year}.
-            </div>
-          ) : (() => {
-            const maxVp = Math.max(1, topVennapusa[0].VeenaPusaTotal || topVennapusa[0].VeenaPusaQty)
-            return (
-              <div style={{ display: 'grid', gap: '10px' }}>
-                {topVennapusa.map(v => {
-                  const val = v.VeenaPusaTotal || v.VeenaPusaQty
-                  return (
-                    <div key={v.CustomerID} onClick={() => setSelectedCustomer(v.FullCust)} style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: '8px', background: '#fffbeb', border: '1px solid #fef3c7' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: 800, marginBottom: '4px' }}>
-                        <span style={{ color: '#0f172a' }}>{v.CustomerName} <span style={{ color: '#64748b', fontWeight: 600 }}>({v.CustomerCode})</span></span>
-                        <span style={{ color: '#b45309' }}>{v.VeenaPusaQty.toFixed(2)} Kg &bull; &#8377;{v.VeenaPusaTotal.toFixed(0)}</span>
-                      </div>
-                      <div style={{ width: '100%', height: '8px', background: '#fde68a', borderRadius: '99px', overflow: 'hidden' }}>
-                        <div style={{ width: `${Math.max(10, Math.round((val / maxVp) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #f59e0b 0%, #b45309 100%)', borderRadius: '99px' }} />
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )
-          })()}
-        </div>
-      </div>
 
       {/* Customer & Vennapusa Ledger Matrix */}
       <div ref={matrixRef} style={{ background: '#fff', padding: '18px', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
