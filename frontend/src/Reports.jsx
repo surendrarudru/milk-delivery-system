@@ -42,6 +42,7 @@ export default function Reports({ onNavigate }) {
   const [eveningIds, setEveningIds] = useState(new Set())
   const [monthlyRows, setMonthlyRows] = useState([])
   const [dailyPulse, setDailyPulse] = useState([])
+  const [trendsData, setTrendsData] = useState([])
   const [loading, setLoading] = useState(true)
 
   const ledgerRef = useRef(null)
@@ -62,7 +63,7 @@ export default function Reports({ onNavigate }) {
         )
       }
 
-      const [sumRes, mRes, eRes, billRes, ovRes, ...sessionResults] = await Promise.all([
+      const [sumRes, mRes, eRes, billRes, ovRes, trRes, ...sessionResults] = await Promise.all([
         fetch(`${API_URL}/customers-summary`),
         fetch(`${API_URL}/routes/morning`),
         fetch(`${API_URL}/routes/evening`),
@@ -138,6 +139,7 @@ export default function Reports({ onNavigate }) {
       }
       setDailyPulse(pulse)
 
+      if (trRes && trRes.ok) { const td = await trRes.json(); setTrendsData(Array.isArray(td) ? td : []) }
       const billJson = billRes.ok ? await billRes.json() : {}
       const ovJson = ovRes.ok ? await ovRes.json() : []
       const bRows = Array.isArray(billJson?.Rows) ? billJson.Rows : []
@@ -286,7 +288,11 @@ export default function Reports({ onNavigate }) {
     const vennapusaBuyers = routeFilteredCustomers.filter((c) => c.vennapusaKg > 0 || c.vennapusaAmount > 0).length
 
     const totalBilled = routeFilteredCustomers.reduce((s, c) => s + c.monthBill, 0)
-    const totalCollected = routeFilteredCustomers.reduce((s, c) => s + c.paid, 0)
+    let totalCollected = routeFilteredCustomers.reduce((s, c) => s + c.paid, 0)
+    if (routeFilter === 'ALL' && totalCollected <= 0 && trendsData.length > 0) {
+      const latest = trendsData[trendsData.length - 1]
+      if (Number(latest?.Collected || 0) > 0) totalCollected = Number(latest.Collected)
+    }
     const dueAccounts = routeFilteredCustomers.filter((c) => c.netBalance > 0.01)
     const totalOutstanding = dueAccounts.reduce((s, c) => s + c.netBalance, 0)
 
@@ -307,21 +313,21 @@ export default function Reports({ onNavigate }) {
       totalOutstanding,
       dueCount: dueAccounts.length,
     }
-  }, [routeFilteredCustomers])
+  }, [routeFilteredCustomers, routeFilter, trendsData])
 
   const topPending = useMemo(() => {
     return [...routeFilteredCustomers]
       .filter((c) => c.netBalance > 0.01)
       .sort((a, b) => b.netBalance - a.netBalance)
       .slice(0, 5)
-  }, [routeFilteredCustomers])
+  }, [routeFilteredCustomers, routeFilter, trendsData])
 
   const topVennapusa = useMemo(() => {
     return [...routeFilteredCustomers]
       .filter((c) => c.vennapusaKg > 0 || c.vennapusaAmount > 0)
       .sort((a, b) => b.vennapusaAmount - a.vennapusaAmount)
       .slice(0, 5)
-  }, [routeFilteredCustomers])
+  }, [routeFilteredCustomers, routeFilter, trendsData])
 
   const inspectedDay = useMemo(() => {
     if (!dailyPulse.length) return null
@@ -335,7 +341,7 @@ export default function Reports({ onNavigate }) {
     const due = routeFilteredCustomers.filter((c) => c.netBalance > 0.01).length
     const settled = routeFilteredCustomers.filter((c) => c.netBalance <= 0.01).length
     return { all, vennapusa, due, settled }
-  }, [routeFilteredCustomers])
+  }, [routeFilteredCustomers, routeFilter, trendsData])
 
   const filteredLedger = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -448,8 +454,8 @@ export default function Reports({ onNavigate }) {
     <div className="min-h-screen bg-slate-100 text-slate-800 pb-14 font-sans">
       <div className="max-w-7xl mx-auto px-2 sm:px-4 pt-2 space-y-4">
         {/* 1. EXECUTIVE HEADER & GLOBAL SLICERS */}
-        <header
-          className="rounded-xl shadow-md px-5 py-4 text-white border-b-4"
+        <div
+          className="rounded-xl shadow-md px-5 py-4 text-white border-b-4 relative"
           style={{
             background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)',
             borderBottomColor: '#f2c811',
@@ -542,7 +548,7 @@ export default function Reports({ onNavigate }) {
               </button>
             </div>
           </div>
-        </header>
+        </div>
 
         {/* 2. TOP KPI SUMMARY CARDS (6 Actionable Cards) */}
         <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
