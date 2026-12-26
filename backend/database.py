@@ -18,14 +18,14 @@ if db_url:
         )
         engine = create_engine(
             pg_url,
-            connect_args={"sslmode": "require"},
+            connect_args={"sslmode": "require", "connect_timeout": 10},
             poolclass=NullPool,
             pool_pre_ping=True,
         )
     else:
         engine = create_engine(
             db_url,
-            connect_args={"sslmode": "require"},
+            connect_args={"sslmode": "require", "connect_timeout": 10},
             poolclass=NullPool,
             pool_pre_ping=True,
         )
