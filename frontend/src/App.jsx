@@ -316,29 +316,7 @@ export default function App() {
 
         <main className="app-content"><ErrorBoundary key={location.pathname} sectionName={location.pathname}>
           {!online && <div className="offline-banner">Backend offline on port 8000.</div>}
-          {tab === 'dashboard' && (
-            <div className="dashboard-container">
-              <div className="welcome-hero-card">
-                <div>
-                  <h2>Milk Delivery Management</h2>
-                  <p>Signed in as <strong>{role}</strong> • All updates are recorded with timestamp.</p>
-                </div>
-                <button className="hero-primary-btn" onClick={() => go('dailyDelivery')}>{NAV_SVGS.dailyDelivery}<span>Start Daily Delivery</span></button>
-              </div>
-              <div className="kpi-grid">
-                <div className="kpi-card" role="button" tabIndex={0} onClick={() => go('customers')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (() => go('customers'))(); } }}><span className="kpi-label">Active Customers</span><strong className="kpi-value">{stats.total}</strong></div>
-                <div className="kpi-card" role="button" tabIndex={0} onClick={() => go('morningRoute')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (() => go('morningRoute'))(); } }}><span className="kpi-label">Morning Route</span><strong className="kpi-value">{stats.morning}</strong></div>
-                <div className="kpi-card" role="button" tabIndex={0} onClick={() => go('eveningRoute')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (() => go('eveningRoute'))(); } }}><span className="kpi-label">Evening Route</span><strong className="kpi-value">{stats.evening}</strong></div>
-                {role === 'Admin' && (
-                  <div className="kpi-card highlight" role="button" tabIndex={0} onClick={() => go('payments')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (() => go('payments'))(); } }}>
-                    <span className="kpi-label">Outstanding ({stats.pendingCount} Customers)</span>
-                    <strong className="kpi-value">₹{stats.due.toLocaleString('en-IN')}</strong>
-                  </div>
-                )}
-              </div>
-              <Reports />
-            </div>
-          )}
+          {tab === 'dashboard' && <Reports onNavigate={go} />}
           {tab === 'customers' && <CustomerMaster />}
           {tab === 'morningRoute' && <RouteManager key="Morning" session="Morning" />}
           {tab === 'eveningRoute' && <RouteManager key="Evening" session="Evening" />}
