@@ -277,7 +277,7 @@ export default function PartnerPortal() {
       {/* DairyKhata-Style Today Delivery Status Mobile Grid */}
       <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '18px', boxShadow: '0 6px 20px rgba(11, 59, 30, 0.05)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#0b3b1e' }}>📊 Today Delivery Status (ఈరోజు స్థితి)</h3>
+          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#831843' }}>📊 Today Delivery Status (ఈరోజు స్థితి)</h3>
           <span style={{ fontSize: '12px', fontWeight: 800, padding: '4px 10px', borderRadius: '999px', background: totalPendingCount > 0 ? '#fef3c7' : '#dcfce7', color: totalPendingCount > 0 ? '#92400e' : '#15803d' }}>
             {totalPendingCount > 0 ? `⏳ ${totalPendingCount} పెండింగ్` : '✅ ఆల్ క్లియర్'}
           </span>
@@ -287,10 +287,10 @@ export default function PartnerPortal() {
           <div style={{ background: '#f0fdf4', padding: '16px', borderRadius: '16px', border: '1px solid #bbf7d0', borderTop: '4px solid #16a34a' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#be185d' }}>🌅 ఉదయం డెలివరీ</span>
-              <span style={{ fontSize: '12px', fontWeight: 800, background: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: '999px' }}>{data?.MorningDeliveredCount || 0} ఇళ్ళు</span>
+              <span style={{ fontSize: '12px', fontWeight: 800, background: '#dcfce7', color: '#be185d', padding: '2px 8px', borderRadius: '999px' }}>{data?.MorningDeliveredCount || 0} ఇళ్ళు</span>
             </div>
-            <div style={{ fontSize: '24px', fontWeight: 900, color: '#0b3b1e', marginTop: '8px' }}>{Number(data?.MorningMilkLiters || 0).toFixed(2)} L</div>
-            <div style={{ fontSize: '12.5px', color: '#166534', fontWeight: 700, marginTop: '4px' }}>
+            <div style={{ fontSize: '24px', fontWeight: 900, color: '#831843', marginTop: '8px' }}>{Number(data?.MorningMilkLiters || 0).toFixed(2)} L</div>
+            <div style={{ fontSize: '12.5px', color: '#9d174d', fontWeight: 700, marginTop: '4px' }}>
               {data?.MorningPendingCount > 0 ? `⏳ ఇంకా ${data.MorningPendingCount} పెండింగ్` : '✓ ఉదయం సెషన్ పూర్తి'}
             </div>
           </div>
@@ -328,7 +328,7 @@ export default function PartnerPortal() {
 
       {/* Today Payments List */}
       <div style={{ background: '#fff', borderRadius: '18px', border: '1px solid #e2e8f0', padding: '18px', boxShadow: '0 4px 14px rgba(15, 23, 42, 0.04)' }}>
-        <h3 style={{ margin: '0 0 14px', fontSize: '15px', fontWeight: 900, color: '#0b3b1e' }}>💳 ఈరోజు పేమెంట్లు & అప్‌డేట్ చేసినవారు ({todayPays.length})</h3>
+        <h3 style={{ margin: '0 0 14px', fontSize: '15px', fontWeight: 900, color: '#831843' }}>💳 ఈరోజు పేమెంట్లు & అప్‌డేట్ చేసినవారు ({todayPays.length})</h3>
         {todayPays.length === 0 ? <div style={{ padding: '18px', textAlign: 'center', color: '#64748b', fontSize: '14px', fontWeight: 600 }}>ఈరోజు ఇంకా పేమెంట్లు నమోదు కాలేదు.</div> : (
           <div style={{ display: 'grid', gap: '10px' }}>
             {todayPays.map((p, idx) => {
@@ -338,12 +338,12 @@ export default function PartnerPortal() {
                   <div>
                     <div style={{ fontSize: '16px', fontWeight: 800, color: '#831843' }}>{idx + 1}. {getBestName(p)} <span style={{ fontSize: '13px', color: '#475569' }}>({p.CustomerCode})</span></div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', marginTop: '5px' }}>
-                      <span style={{ fontSize: '13px', color: '#166534', fontWeight: 700 }}>విధానం: {p.PaymentMode === 'Cash' ? 'నగదు' : p.PaymentMode}</span>
+                      <span style={{ fontSize: '13px', color: '#9d174d', fontWeight: 700 }}>విధానం: {p.PaymentMode === 'Cash' ? 'నగదు' : p.PaymentMode}</span>
                       <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800, background: isAdmin ? '#dcfce7' : '#fef3c7', color: isAdmin ? '#15803d' : '#92400e' }}>{isAdmin ? '🛡️ అప్‌డేట్: అడ్మిన్' : '👤 అప్‌డేట్: సుధీర్'}</span>
                       {p.UpdatedAt && <span style={{ fontSize: '12px', color: '#475569', fontWeight: 600 }}>🕒 {p.UpdatedAt}</span>}
                     </div>
                   </div>
-                  <div style={{ fontSize: '20px', fontWeight: 900, color: '#15803d' }}>₹{Number(p.TotalPaid || 0).toLocaleString('en-IN')}</div>
+                  <div style={{ fontSize: '20px', fontWeight: 900, color: '#be185d' }}>₹{Number(p.TotalPaid || 0).toLocaleString('en-IN')}</div>
                 </div>
               )
             })}
@@ -354,7 +354,7 @@ export default function PartnerPortal() {
       {/* Due Customers List */}
       <div style={{ background: '#fff', borderRadius: '18px', border: '1px solid #e2e8f0', padding: '18px', boxShadow: '0 4px 14px rgba(15, 23, 42, 0.04)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
-          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 900, color: '#0b3b1e' }}>📌 బకాయి రిపోర్ట్ — బకాయి ఉన్న కస్టమర్లు ({dueList.length})</h3>
+          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 900, color: '#831843' }}>📌 బకాయి రిపోర్ట్ — బకాయి ఉన్న కస్టమర్లు ({dueList.length})</h3>
           <input type="text" placeholder="🔍 తెలుగులో పేరు వెతకండి..." value={search} onChange={e => setSearch(e.target.value)} style={{ padding: '9px 14px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '14.5px', minWidth: '220px' }} />
         </div>
         {dueList.length === 0 ? <div style={{ padding: '18px', textAlign: 'center', color: '#64748b', fontSize: '14px', fontWeight: 600 }}>బకాయి ఉన్న కస్టమర్లు లేరు.</div> : (
