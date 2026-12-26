@@ -174,15 +174,14 @@ export default function DeliveryHistory({ customer }) {
   }
 
   const vpByDate = {}
-  const ledgerEntries = Array.isArray(ledgerData?.Entries) ? ledgerData.Entries : []
-  ledgerEntries.forEach(ent => {
-    const dt = String(ent.EntryDate || '').slice(0, 10)
-    const isVp =
-      String(ent.AccountType || '').toLowerCase().includes('veena') ||
-      String(ent.Description || '').toLowerCase().includes('veena')
-    const isDebit = String(ent.EntryType || '').toUpperCase() === 'DEBIT'
-    if (dt.startsWith(monthPrefix) && isVp && isDebit && Number(ent.Amount || 0) > 0) {
-      vpByDate[dt] = (vpByDate[dt] || 0) + Number(ent.Amount || 0)
+  txs.forEach(ent => {
+    const dt = String(ent.TransactionDate || ent.EntryDate || '').slice(0, 10)
+    const descLow = String(ent.Description || '').toLowerCase()
+    const isVp = (String(ent.AccountType || '').toLowerCase().includes('veena') || descLow.includes('veena')) && !descLow.includes('bill for')
+    const isDebit = ent.TransactionType === 'Bill' || String(ent.EntryType || '').toUpperCase() === 'DEBIT'
+    const amt = Number(ent.DebitAmount || ent.Amount || 0)
+    if (dt.startsWith(monthPrefix) && isVp && isDebit && amt > 0) {
+      vpByDate[dt] = (vpByDate[dt] || 0) + amt
     }
   })
 
