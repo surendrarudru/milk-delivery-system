@@ -19,53 +19,82 @@ const API_URL = import.meta.env.VITE_API_URL || (isLocal ? 'http://' + window.lo
 
 const NAV_SVGS = {
   dashboard: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <rect x="3" y="3" width="8" height="10" rx="2.5" fill="#dbeafe" stroke="#1565c0" strokeWidth="1.9"/>
+      <rect x="13" y="3" width="8" height="6" rx="2.5" fill="#bfdbfe" stroke="#1565c0" strokeWidth="1.9"/>
+      <rect x="13" y="11" width="8" height="10" rx="2.5" fill="#dbeafe" stroke="#1565c0" strokeWidth="1.9"/>
+      <rect x="3" y="15" width="8" height="6" rx="2.5" fill="#93c5fd" stroke="#1565c0" strokeWidth="1.9"/>
     </svg>
   ),
   customers: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <circle cx="9" cy="7.5" r="3.8" fill="#bfdbfe" stroke="#1565c0" strokeWidth="1.9"/>
+      <path d="M2.5 20.5c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" fill="#dbeafe" stroke="#1565c0" strokeWidth="1.9" strokeLinecap="round"/>
+      <circle cx="17" cy="8.5" r="2.8" fill="#fde68a" stroke="#d97706" strokeWidth="1.8"/>
+      <path d="M16.5 14.8c2.6.4 4.8 2.3 5 5.2" stroke="#d97706" strokeWidth="1.8" strokeLinecap="round"/>
     </svg>
   ),
   morningRoute: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/><path d="M2 12h2"/><path d="M16 12a4 4 0 0 0-8 0"/><path d="M2 16h20"/><path d="M5 20h14"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="13" r="4.5" fill="#fde68a" stroke="#d97706" strokeWidth="1.9"/>
+      <path d="M12 3v2.5M5.6 6.6l1.8 1.8M18.4 6.6l-1.8 1.8M3 13h2.5M18.5 13H21" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round"/>
+      <path d="M3 17.5h18M6 20.5h12" stroke="#1565c0" strokeWidth="1.9" strokeLinecap="round"/>
     </svg>
   ),
   eveningRoute: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 3v4"/><path d="M21 5h-4"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <path d="M14.5 3.5a7.5 7.5 0 1 0 6 12 6.5 6.5 0 0 1-6-12Z" fill="#c7d2fe" stroke="#3730a3" strokeWidth="1.9" strokeLinejoin="round"/>
+      <circle cx="18.5" cy="6.5" r="1.2" fill="#f59e0b"/>
+      <circle cx="16" cy="9.5" r="0.9" fill="#f59e0b"/>
     </svg>
   ),
   dailyDelivery: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <path d="M2 7a2 2 0 0 1 2-2h10v11H2V7Z" fill="#dbeafe" stroke="#1565c0" strokeWidth="1.9" strokeLinejoin="round"/>
+      <path d="M14 9h4.2l3.8 4v3h-8V9Z" fill="#bfdbfe" stroke="#1565c0" strokeWidth="1.9" strokeLinejoin="round"/>
+      <circle cx="6.5" cy="17.5" r="2.3" fill="#ffffff" stroke="#0f172a" strokeWidth="1.9"/>
+      <circle cx="17.5" cy="17.5" r="2.3" fill="#ffffff" stroke="#0f172a" strokeWidth="1.9"/>
+      <path d="M8 8.2l1.8 1.8a2.5 2.5 0 1 1-3.6 0L8 8.2Z" fill="#38bdf8"/>
     </svg>
   ),
   monthlyBills: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <path d="M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21V3Z" fill="#ecfdf5" stroke="#0d9488" strokeWidth="1.9" strokeLinejoin="round"/>
+      <path d="M8.5 8h7M8.5 11.5h7M8.5 15h4.5" stroke="#0f766e" strokeWidth="1.9" strokeLinecap="round"/>
     </svg>
   ),
   payments: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <rect x="2.5" y="5" width="19" height="14" rx="3" fill="#dcfce7" stroke="#15803d" strokeWidth="1.9"/>
+      <path d="M2.5 9.5h19" stroke="#15803d" strokeWidth="2.1"/>
+      <rect x="14.5" y="12.5" width="4.5" height="3" rx="1" fill="#86efac" stroke="#15803d" strokeWidth="1.5"/>
     </svg>
   ),
   marketingAds: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <path d="M4 10v4h3.5l6.5 4V6l-6.5 4H4Z" fill="#fef3c7" stroke="#d97706" strokeWidth="1.9" strokeLinejoin="round"/>
+      <path d="M17.5 8.5a4.5 4.5 0 0 1 0 7" stroke="#f59e0b" strokeWidth="1.9" strokeLinecap="round"/>
+      <path d="M7.5 14l1.2 4.2" stroke="#d97706" strokeWidth="1.9" strokeLinecap="round"/>
     </svg>
   ),
   auditLog: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <path d="M12 2.5 4.5 5.8v5.7c0 4.9 3.2 9.4 7.5 10.5 4.3-1.1 7.5-5.6 7.5-10.5V5.8L12 2.5Z" fill="#e0e7ff" stroke="#1d4ed8" strokeWidth="1.9" strokeLinejoin="round"/>
+      <path d="m9 12 2 2 4-4" stroke="#15803d" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"/>
     </svg>
   ),
   coOwnerView: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <rect x="9" y="2.5" width="6" height="11" rx="3" fill="#f3e8ff" stroke="#7e22ce" strokeWidth="1.9"/>
+      <path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7" stroke="#7e22ce" strokeWidth="1.9" strokeLinecap="round"/>
+    </svg>
+  ),
+  more: (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="#dbeafe" stroke="#1565c0" strokeWidth="1.9"/>
+      <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="#fde68a" stroke="#d97706" strokeWidth="1.9"/>
+      <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="#dcfce7" stroke="#15803d" strokeWidth="1.9"/>
+      <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="#f3e8ff" stroke="#7e22ce" strokeWidth="1.9"/>
     </svg>
   )
 }
@@ -131,6 +160,7 @@ export default function App() {
     if (location.pathname !== targetPath) navigate(targetPath)
   }
   const [drawer, setDrawer] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [online, setOnline] = useState(true)
   const [stats, setStats] = useState({ total: 0, morning: 0, evening: 0, due: 0, pendingCount: 0 })
 
@@ -321,13 +351,61 @@ export default function App() {
         </ErrorBoundary></main>
       </div>
 
-      <nav className="mobile-bottom-nav" aria-label="Primary Tab Navigation">
-        {visibleMenu.map(([id, label, icon]) => (
-          <button key={id} type="button" className={`bottom-nav-btn ${tab === id ? 'active' : ''}`} onClick={() => go(id)}>
-            <span className="bottom-nav-icon">{NAV_SVGS[id] || icon}</span>
-            <span className="bottom-nav-text">{label}</span>
-          </button>
-        ))}
+      {moreOpen && (
+        <div className="more-sheet-backdrop" onClick={() => setMoreOpen(false)}>
+          <div className="more-sheet-card" onClick={e => e.stopPropagation()}>
+            <div className="more-sheet-header">
+              <strong>More Sections</strong>
+              <button type="button" className="more-sheet-close" onClick={() => setMoreOpen(false)}>X</button>
+            </div>
+            <div className="more-sheet-grid">
+              {visibleMenu
+                .filter(([id]) => !['dashboard', 'dailyDelivery', 'payments', 'customers'].includes(id))
+                .map(([id, label, icon]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`more-sheet-item ${tab === id ? 'active' : ''}`}
+                    onClick={() => { setMoreOpen(false); go(id) }}
+                  >
+                    <span className="more-sheet-icon">{NAV_SVGS[id] || icon}</span>
+                    <span>{label}</span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <nav className="mobile-bottom-nav" aria-label="Primary 5-Tab Navigation">
+        {[
+          ['dashboard', 'Dashboard'],
+          ['dailyDelivery', 'Delivery'],
+          ['payments', 'Payments'],
+          ['customers', 'Customers']
+        ].map(([id, shortLabel]) => {
+          const item = visibleMenu.find(([mId]) => mId === id)
+          if (!item) return null
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`bottom-nav-btn ${tab === id ? 'active' : ''}`}
+              onClick={() => { setMoreOpen(false); go(id) }}
+            >
+              <span className="bottom-nav-icon">{NAV_SVGS[id]}</span>
+              <span className="bottom-nav-text">{shortLabel}</span>
+            </button>
+          )
+        })}
+        <button
+          type="button"
+          className={`bottom-nav-btn ${moreOpen || !['dashboard', 'dailyDelivery', 'payments', 'customers'].includes(tab) ? 'active' : ''}`}
+          onClick={() => setMoreOpen(v => !v)}
+        >
+          <span className="bottom-nav-icon">{NAV_SVGS.more}</span>
+          <span className="bottom-nav-text">More &#9662;</span>
+        </button>
       </nav>
 </div>
   )
