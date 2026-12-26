@@ -9,7 +9,7 @@ body,
   padding: 0;
   width: 100%;
   min-height: 100vh;
-  background-color: #f3f6f4;
+  background-color: #f1f5fb;
   color: #0f172a;
   font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
@@ -29,19 +29,20 @@ body,
   width: 100%;
 }
 
-/* Top Header Bar */
+/* Top Header Bar - Country Delight Clean White + Royal Blue */
 .app-topbar {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid #e2e8f0;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #dbeafe;
   padding: 12px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  box-shadow: 0 2px 10px rgba(15, 76, 156, 0.04);
 }
 
 .topbar-left {
@@ -54,17 +55,19 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #0b3b1e;
+  background: linear-gradient(135deg, #0b4a8c 0%, #1565c0 100%);
   color: #ffffff;
-  padding: 6px 12px;
-  border-radius: 11px;
+  padding: 7px 14px;
+  border-radius: 12px;
   font-weight: 800;
   font-size: 14px;
-  border: 1px solid rgba(245, 158, 11, 0.45);
+  box-shadow: 0 4px 12px rgba(21, 101, 192, 0.25);
 }
 
 .topbar-brand-icon {
-  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  color: #93c5fd;
 }
 
 .topbar-divider {
@@ -74,9 +77,9 @@ body,
 
 .topbar-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 800;
-  color: #0b3b1e;
+  color: #0b4a8c;
 }
 
 .topbar-conn-pill {
@@ -108,9 +111,9 @@ body,
 }
 
 .admin-badge {
-  background: #fef3c7;
-  color: #92400e;
-  border: 1px solid #fcd34d;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
   font-weight: 800;
   font-size: 12.5px;
   padding: 5px 12px;
@@ -121,7 +124,7 @@ body,
   width: 100%;
   max-width: 1360px;
   margin: 0 auto;
-  padding: 22px 24px 96px;
+  padding: 20px 24px 96px;
 }
 
 .offline-banner {
@@ -138,25 +141,25 @@ body,
   width: 100%;
 }
 
-/* DairyKhata Royal Green + Gold Hero Banner */
+/* CD Partner Royal Blue Hero Banner */
 .welcome-hero-card {
-  background: radial-gradient(circle at top right, #166534 0%, #0b3b1e 58%, #062412 100%);
+  background: linear-gradient(135deg, #093b73 0%, #1565c0 55%, #1e88e5 100%);
   color: #ffffff !important;
   border-radius: 18px;
-  padding: 24px 28px;
+  padding: 22px 26px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 18px;
   flex-wrap: wrap;
-  margin-bottom: 24px;
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  box-shadow: 0 12px 28px rgba(11, 59, 30, 0.2);
+  margin-bottom: 22px;
+  border: 1px solid rgba(147, 197, 253, 0.35);
+  box-shadow: 0 12px 28px rgba(11, 74, 140, 0.22);
 }
 
 .welcome-hero-card h2 {
-  margin: 0 0 6px;
-  font-size: 24px;
+  margin: 0 0 5px;
+  font-size: 22px;
   font-weight: 800;
   color: #ffffff !important;
   letter-spacing: -0.3px;
@@ -164,60 +167,64 @@ body,
 
 .welcome-hero-card p {
   margin: 0;
-  color: #d1fae5 !important;
-  font-size: 14.5px;
+  color: #dbeafe !important;
+  font-size: 14px;
 }
 
 .hero-primary-btn {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  color: #0b3b1e !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: #ffffff;
+  color: #0b4a8c !important;
   border: none;
-  padding: 13px 22px;
+  padding: 12px 20px;
   border-radius: 12px;
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 6px 16px rgba(245, 158, 11, 0.35);
+  box-shadow: 0 6px 16px rgba(9, 59, 115, 0.25);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .hero-primary-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.45);
+  background: #f8fafc;
+  box-shadow: 0 8px 20px rgba(9, 59, 115, 0.32);
 }
 
-/* KPI Grid Cards */
+/* KPI Grid Cards - Clean White + Royal Blue & Gold Accents */
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 18px;
-  margin-bottom: 26px;
+  gap: 16px;
+  margin-bottom: 24px;
 }
 
 .kpi-card {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-top: 4px solid #15803d;
+  border: 1px solid #dbeafe;
+  border-top: 4px solid #1565c0;
   border-radius: 15px;
-  padding: 20px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 6px;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 4px 14px rgba(15, 76, 156, 0.05);
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
 .kpi-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 10px 24px rgba(11, 59, 30, 0.1);
-  border-color: #86efac;
+  box-shadow: 0 10px 24px rgba(21, 101, 192, 0.12);
+  border-color: #93c5fd;
 }
 
 .kpi-card.highlight {
   border-top-color: #f59e0b;
-  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 42%);
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 45%);
 }
 
 .kpi-label {
@@ -227,88 +234,16 @@ body,
 }
 
 .kpi-value {
-  font-size: 28px;
+  font-size: 27px;
   font-weight: 800;
-  color: #0b3b1e;
+  color: #0b4a8c;
 }
 
 .kpi-card.highlight .kpi-value {
   color: #b45309;
 }
 
-.quick-access-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 18px;
-}
-
-.quick-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 15px;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
-}
-
-.quick-card:hover {
-  transform: translateY(-3px);
-  border-color: #f59e0b;
-  box-shadow: 0 10px 24px rgba(11, 59, 30, 0.09);
-}
-
-.quick-card-icon {
-  font-size: 24px;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.quick-card h4 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 800;
-  color: #0b3b1e;
-}
-
-.quick-card p {
-  margin: 0;
-  font-size: 13px;
-  color: #64748b;
-  line-height: 1.45;
-  flex: 1;
-}
-
-.quick-card button {
-  margin-top: 6px;
-  width: 100%;
-  padding: 10px 14px;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  background: #f8fafc;
-  color: #0b3b1e;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: all 0.16s ease;
-}
-
-.quick-card button:hover {
-  background: linear-gradient(135deg, #0b3b1e 0%, #15803d 100%);
-  color: #ffffff;
-  border-color: #0b3b1e;
-}
-
-/* Persistent Bottom Tab Bar (Desktop + Mobile) */
+/* CD Partner Style Bottom Tab Bar - Crisp White + Royal Blue Active Pill */
 .mobile-bottom-nav {
   display: flex;
   align-items: center;
@@ -318,13 +253,13 @@ body,
   bottom: 0;
   left: 0;
   right: 0;
-  background: linear-gradient(180deg, #0b3b1e 0%, #062412 100%);
-  border-top: 2px solid #f59e0b;
+  background: #ffffff;
+  border-top: 1px solid #dbeafe;
   z-index: 90;
-  padding: 8px 14px;
+  padding: 7px 14px;
   overflow-x: auto;
   scrollbar-width: none;
-  box-shadow: 0 -6px 22px rgba(6, 36, 18, 0.25);
+  box-shadow: 0 -4px 20px rgba(11, 74, 140, 0.08);
 }
 
 .mobile-bottom-nav::-webkit-scrollbar {
@@ -339,29 +274,31 @@ body,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
   padding: 6px 12px;
   min-width: 78px;
   flex-shrink: 0;
-  color: #d1fae5;
+  color: #64748b;
   cursor: pointer;
   transition: all 0.16s ease;
 }
 
 .bottom-nav-btn:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: #ffffff;
+  background: #f1f5f9;
+  color: #0b4a8c;
 }
 
 .bottom-nav-btn.active {
-  background: linear-gradient(135deg, #f59e0b 0%, #eab308 100%);
-  color: #0b3b1e;
+  background: #e8f1ff;
+  color: #1565c0;
+  border-color: #bfdbfe;
   font-weight: 800;
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
 }
 
 .bottom-nav-icon {
-  font-size: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
 }
 
@@ -400,9 +337,5 @@ body,
   }
   .kpi-value {
     font-size: 22px;
-  }
-  .quick-access-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
   }
 }

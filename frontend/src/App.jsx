@@ -17,6 +17,59 @@ import CustomerPayments, { parseLedgerBalances } from './CustomerPayments'
 const isLocal = window.location.hostname === 'localhost' || window.location.hostname.startsWith('192.168.')
 const API_URL = import.meta.env.VITE_API_URL || (isLocal ? 'http://' + window.location.hostname + ':8000' : 'https://' + 'milk-delivery-api-bn26' + '.onrender.com')
 
+const NAV_SVGS = {
+  dashboard: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>
+    </svg>
+  ),
+  customers: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+    </svg>
+  ),
+  morningRoute: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/><path d="M2 12h2"/><path d="M16 12a4 4 0 0 0-8 0"/><path d="M2 16h20"/><path d="M5 20h14"/>
+    </svg>
+  ),
+  eveningRoute: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 3v4"/><path d="M21 5h-4"/>
+    </svg>
+  ),
+  dailyDelivery: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>
+    </svg>
+  ),
+  monthlyBills: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/>
+    </svg>
+  ),
+  payments: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/>
+    </svg>
+  ),
+  marketingAds: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>
+    </svg>
+  ),
+  auditLog: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>
+    </svg>
+  ),
+  coOwnerView: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>
+    </svg>
+  )
+}
+
 const ALL_MENU = [
   ['dashboard', 'Dashboard', '📊', ['Admin', 'User']],
   ['customers', 'Customer Master', '👥', ['Admin', 'User']],
@@ -217,7 +270,7 @@ export default function App() {
         <header className="app-topbar">
           <div className="topbar-left">
             <div className="topbar-brand-pill" onClick={() => go('dashboard')} style={{ cursor: 'pointer' }}>
-              <span className="topbar-brand-icon">🥛</span>
+              <span className="topbar-brand-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span>
               <span className="topbar-brand-name">Milk Manager</span>
             </div>
             <span className="topbar-divider">/</span>
@@ -240,7 +293,7 @@ export default function App() {
                   <h2>Milk Delivery Management</h2>
                   <p>Signed in as <strong>{role}</strong> • All updates are recorded with timestamp.</p>
                 </div>
-                <button className="hero-primary-btn" onClick={() => go('dailyDelivery')}>🚚 Start Daily Delivery</button>
+                <button className="hero-primary-btn" onClick={() => go('dailyDelivery')}>{NAV_SVGS.dailyDelivery}<span>Start Daily Delivery</span></button>
               </div>
               <div className="kpi-grid">
                 <div className="kpi-card" role="button" tabIndex={0} onClick={() => go('customers')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (() => go('customers'))(); } }}><span className="kpi-label">Active Customers</span><strong className="kpi-value">{stats.total}</strong></div>
@@ -271,7 +324,7 @@ export default function App() {
       <nav className="mobile-bottom-nav" aria-label="Primary Tab Navigation">
         {visibleMenu.map(([id, label, icon]) => (
           <button key={id} type="button" className={`bottom-nav-btn ${tab === id ? 'active' : ''}`} onClick={() => go(id)}>
-            <span className="bottom-nav-icon">{icon}</span>
+            <span className="bottom-nav-icon">{NAV_SVGS[id] || icon}</span>
             <span className="bottom-nav-text">{label}</span>
           </button>
         ))}
