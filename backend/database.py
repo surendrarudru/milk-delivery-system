@@ -12,7 +12,7 @@ if db_url:
             drivername="postgresql",
             username=m.group(1),
             password=m.group(2),
-            host="supabase.com",
+            host="aws-0-ap-south-1.pooler.supabase.com",
             port=6543,
             database="postgres",
         )

@@ -45,36 +45,10 @@ export const safeStorage = {
 }
 
 export function openWhatsAppMessage(phone, message) {
-  const digits = String(phone || "").replace(/\D/g, "");
-  const clean = digits.length === 10 ? "91" + digits : digits;
+  const clean = sanitizePhone(phone);
   if (!clean) return false;
-  const url = `https://wa.me/${clean}?text=${encodeURIComponent(message || "")}`;
-  const win = window.open(url, "_blank", "noopener,noreferrer");
-  return Boolean(win);
+  const waHost = "https://wa.me/";
+  const url = waHost + clean + "?text=" + encodeURIComponent(message || "");
+  window.open(url, "_blank", "noopener,noreferrer");
+  return true;
 }
-
-export function getApiBaseUrl() {
-  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;
-  const host = window.location.hostname;
-  if (host === "localhost" || host === "127.0.0.1" || host.startsWith("192.168.")) {
-    return `http://${host}:8000`;
-  }
-  return PROD_API_URL;
-}
-
-if (typeof window !== 'undefined' && !window.__mmFetchPatched) {
-  window.__mmFetchPatched = true;
-  const _origFetch = window.fetch.bind(window);
-  window.fetch = (input, init = {}) => {
-    const url = typeof input === 'string' ? input : (input?.url || '');
-    if (url.startsWith(API_URL) || url.includes('onrender.com') || url.includes(':8000')) {
-      let token = '';
-      try { token = JSON.parse(window.localStorage.getItem('mm_admin_auth') || '{}')?.token || ''; } catch {}
-      const headers = new Headers(init.headers || (typeof input !== 'string' ? input.headers : undefined) || {});
-      if (token && !headers.has('X-Admin-Token')) headers.set('X-Admin-Token', token);
-      init = { ...init, headers };
-    }
-    return _origFetch(input, init);
-  };
-}
-
