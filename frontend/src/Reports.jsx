@@ -12,6 +12,7 @@ export default function Reports({ onNavigate }) {
   const [eveningIds, setEveningIds] = useState(new Set())
   const [monthlyRows, setMonthlyRows] = useState([])
   const [trendsData, setTrendsData] = useState([])
+  const [dailySeries, setDailySeries] = useState([])
   const [search, setSearch] = useState('')
   const [dueFilter, setDueFilter] = useState('ALL')
   const [selectedCustomer, setSelectedCustomer] = useState(null)
@@ -22,15 +23,17 @@ export default function Reports({ onNavigate }) {
     setLoading(true)
     try {
       const mCount = Math.max(1, (year - 2026) * 12 + (month - 10) + 1)
-      const [sumRes, mRes, eRes, billRes, ovRes, trRes, vpRes] = await Promise.all([
+      const [sumRes, mRes, eRes, billRes, ovRes, trRes, vpRes, delRes] = await Promise.all([
         fetch(`${API_URL}/customers-summary`),
         fetch(`${API_URL}/routes/morning`),
         fetch(`${API_URL}/routes/evening`),
         fetch(`${API_URL}/billing/monthly-summary/${year}/${month}`),
         fetch(`${API_URL}/reports/monthly-overview/${year}/${month}`),
         fetch(`${API_URL}/reports/trends?year=${year}&month=${month}&months=${mCount}`),
-        fetch(`${API_URL}/veenapusa?year=${year}&month=${month}`).catch(() => ({ ok: false }))
+        fetch(`${API_URL}/veenapusa?year=${year}&month=${month}`).catch(() => ({ ok: false })),
+        fetch(`${API_URL}/deliveries?year=${year}&month=${month}`).catch(() => ({ ok: false }))
       ])
+
       if (sumRes.ok) setCustomers(await sumRes.json())
       if (mRes.ok) {
         const mList = await mRes.json()
@@ -41,14 +44,42 @@ export default function Reports({ onNavigate }) {
         setEveningIds(new Set((Array.isArray(eList) ? eList : []).map(x => Number(x.CustomerID))))
       }
 
+      const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
+
+      // 1. Daily Milk Delivery Pulse (Day 1..31)
+      const dayMap = {}
+      const perCustMilkFromDel = {}
+      if (delRes && delRes.ok) {
+        const dList = await delRes.json()
+        if (Array.isArray(dList)) {
+          dList.forEach(d => {
+            const dStr = String(d.DeliveryDate || d.Date || '')
+            if (!dStr.startsWith(monthPrefix)) return
+            const dayNum = Number(dStr.slice(8, 10))
+            const mQty = Number(d.MorningQuantity ?? d.MorningLitres ?? 0)
+            const eQty = Number(d.EveningQuantity ?? d.EveningLitres ?? 0)
+            const totQty = (mQty + eQty) > 0 ? (mQty + eQty) : Number(d.Quantity ?? d.Litres ?? d.TotalQuantity ?? 0)
+            if (dayNum >= 1 && dayNum <= 31) {
+              if (!dayMap[dayNum]) dayMap[dayNum] = { day: dayNum, morning: 0, evening: 0, total: 0 }
+              dayMap[dayNum].morning += mQty
+              dayMap[dayNum].evening += eQty
+              dayMap[dayNum].total += totQty
+            }
+            const cid = Number(d.CustomerID)
+            if (cid) perCustMilkFromDel[cid] = (perCustMilkFromDel[cid] || 0) + totQty
+          })
+        }
+      }
+      setDailySeries(Object.values(dayMap).sort((a, b) => a.day - b.day))
+
+      // Vennapusa entries
       const vpMap = {}
       if (vpRes && vpRes.ok) {
         const vpList = await vpRes.json()
         if (Array.isArray(vpList)) {
           vpList.forEach(item => {
             const dStr = String(item.DeliveryDate || item.Date || '')
-            const matchesMonth = !dStr || dStr.startsWith(`${year}-${String(month).padStart(2, '0')}`)
-            if (!matchesMonth) return
+            if (dStr && !dStr.startsWith(monthPrefix)) return
             const cid = Number(item.CustomerID)
             if (!vpMap[cid]) vpMap[cid] = { qty: 0, total: 0 }
             vpMap[cid].qty += Number(item.Quantity ?? item.WeightKg ?? item.Kg ?? 0)
@@ -68,7 +99,7 @@ export default function Reports({ onNavigate }) {
           const ov = ovMap[x.CustomerID] || {}
           const vp = vpMap[Number(x.CustomerID)] || { qty: 0, total: 0 }
           const billQty = Number(x.Bill?.MilkQuantity || 0)
-          const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? ov.MilkLitres ?? 0)
+          const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? ov.MilkLitres ?? perCustMilkFromDel[Number(x.CustomerID)] ?? 0)
           const billPaid = Number(x.Bill?.AmountPaid || 0)
           const ovPaid = Number(ov.AmountPaid || 0)
           const vpQty = Number(x.Bill?.VeenaPusaQuantity ?? ov.VeenaPusaQuantity ?? vp.qty ?? 0)
@@ -92,9 +123,10 @@ export default function Reports({ onNavigate }) {
         const seen = new Set(baseList.map(o => Number(o.CustomerID)))
         const combined = baseList.map(o => {
           const vp = vpMap[Number(o.CustomerID)] || { qty: 0, total: 0 }
+          const ovQty = Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? o.MilkLitres ?? perCustMilkFromDel[Number(o.CustomerID)] ?? 0)
           return {
             ...o,
-            MilkQuantity: Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? o.MilkLitres ?? 0),
+            MilkQuantity: ovQty,
             VeenaPusaQty: Number(o.VeenaPusaQuantity ?? vp.qty ?? 0),
             VeenaPusaTotal: Number(o.VeenaPusaTotal ?? vp.total ?? 0),
             BillObj: null
@@ -105,7 +137,7 @@ export default function Reports({ onNavigate }) {
           if (!seen.has(cid)) {
             combined.push({
               CustomerID: cid,
-              MilkQuantity: 0,
+              MilkQuantity: perCustMilkFromDel[cid] || 0,
               VeenaPusaQty: vpMap[cid].qty,
               VeenaPusaTotal: vpMap[cid].total,
               BillObj: null
@@ -282,6 +314,7 @@ export default function Reports({ onNavigate }) {
     a.click()
   }
 
+  const fmtShort = v => v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : `${Math.round(v)}`
   const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
   return (
@@ -348,7 +381,7 @@ export default function Reports({ onNavigate }) {
         </div>
       </div>
 
-      {/* 6 Purpose-Driven Actionable KPI Cards (Including Vennapusa!) */}
+      {/* 6 Actionable KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '12px' }}>
         <div
           onClick={() => onNavigate && onNavigate('customers')}
@@ -429,8 +462,9 @@ export default function Reports({ onNavigate }) {
         </div>
       </div>
 
-      {/* Visual Analytics Grid */}
+      {/* 2x2 Visual Analytics Grid: (4) Revenue vs Collected vs Due, (1) Daily Milk Delivery Pulse, Top 5 Pending Balances, Vennapusa Report */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
+        {/* 4. Revenue vs Collected vs Due with value labels */}
         {trendsData.length > 0 && (() => {
           const maxMoney = Math.max(1000, ...trendsData.flatMap(d => [d.TotalRevenue, d.Collected, d.PendingDue]))
           return (
@@ -438,7 +472,7 @@ export default function Reports({ onNavigate }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                 <div>
                   <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Revenue vs Collected vs Due</div>
-                  <div style={{ fontSize: '11.5px', color: '#64748b' }}>Monthly financial performance</div>
+                  <div style={{ fontSize: '11.5px', color: '#64748b' }}>Monthly financial performance with exact values</div>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', fontSize: '11px', fontWeight: 800 }}>
                   <span style={{ color: '#1565c0' }}>&#9679; Bill</span>
@@ -446,13 +480,22 @@ export default function Reports({ onNavigate }) {
                   <span style={{ color: '#dc2626' }}>&#9679; Due</span>
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${trendsData.length}, 1fr)`, gap: '10px', alignItems: 'end', height: '185px', padding: '12px 8px 6px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${trendsData.length}, 1fr)`, gap: '10px', alignItems: 'end', height: '195px', padding: '16px 8px 6px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
                 {trendsData.map(d => (
                   <div key={d.Label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', height: '140px' }} title={`${d.Label}: Bill \u20B9${d.TotalRevenue} | Paid \u20B9${d.Collected} | Due \u20B9${d.PendingDue}`}>
-                      <div style={{ width: '14px', height: `${Math.max(5, Math.round((d.TotalRevenue / maxMoney) * 134))}px`, background: '#1565c0', borderRadius: '4px 4px 0 0' }} />
-                      <div style={{ width: '14px', height: `${Math.max(5, Math.round((d.Collected / maxMoney) * 134))}px`, background: '#16a34a', borderRadius: '4px 4px 0 0' }} />
-                      <div style={{ width: '14px', height: `${Math.max(5, Math.round((d.PendingDue / maxMoney) * 134))}px`, background: '#dc2626', borderRadius: '4px 4px 0 0' }} />
+                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '5px', height: '148px' }} title={`${d.Label}: Bill \u20B9${d.TotalRevenue} | Paid \u20B9${d.Collected} | Due \u20B9${d.PendingDue}`}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#1565c0', marginBottom: '2px' }}>{fmtShort(d.TotalRevenue)}</span>
+                        <div style={{ width: '15px', height: `${Math.max(5, Math.round((d.TotalRevenue / maxMoney) * 124))}px`, background: '#1565c0', borderRadius: '4px 4px 0 0' }} />
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#16a34a', marginBottom: '2px' }}>{fmtShort(d.Collected)}</span>
+                        <div style={{ width: '15px', height: `${Math.max(5, Math.round((d.Collected / maxMoney) * 124))}px`, background: '#16a34a', borderRadius: '4px 4px 0 0' }} />
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#dc2626', marginBottom: '2px' }}>{fmtShort(d.PendingDue)}</span>
+                        <div style={{ width: '15px', height: `${Math.max(5, Math.round((d.PendingDue / maxMoney) * 124))}px`, background: '#dc2626', borderRadius: '4px 4px 0 0' }} />
+                      </div>
                     </div>
                     <span style={{ fontSize: '11px', fontWeight: 800, color: '#334155' }}>{d.Label}</span>
                   </div>
@@ -462,53 +505,50 @@ export default function Reports({ onNavigate }) {
           )
         })()}
 
-        {trendsData.length > 0 && (() => {
-          const maxLitres = Math.max(10, ...trendsData.map(d => d.MilkLitres))
-          const svgW = 540, svgH = 200, padL = 46, padR = 18, padT = 22, padB = 30
-          const plotW = svgW - padL - padR, plotH = svgH - padT - padB
-          const stepX = plotW / Math.max(1, trendsData.length - 1)
-          const pts = trendsData.map((d, idx) => ({
-            x: padL + (trendsData.length === 1 ? plotW / 2 : idx * stepX),
-            y: padT + plotH - (d.MilkLitres / maxLitres) * plotH,
-            ...d
-          }))
-          const polyPts = pts.map(p => `${p.x},${p.y}`).join(' ')
-          const areaPts = `${pts[0].x},${padT + plotH} ${polyPts} ${pts[pts.length - 1].x},${padT + plotH}`
-          return (
-            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
-              <div style={{ marginBottom: '12px' }}>
-                <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Monthly Milk Delivery Trend (Litres)</div>
-                <div style={{ fontSize: '11.5px', color: '#64748b' }}>Volume trajectory across cycles</div>
-              </div>
-              <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: '185px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                <defs>
-                  <linearGradient id="pbiArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#1565c0" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="#1565c0" stopOpacity="0.02" />
-                  </linearGradient>
-                </defs>
-                {[0, 0.5, 1].map((t, i) => {
-                  const gy = padT + plotH - t * plotH
+        {/* 1. Daily Milk Delivery Pulse (Day 1..31) */}
+        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Daily Milk Delivery Pulse ({monthNames[month - 1]})</div>
+              <div style={{ fontSize: '11.5px', color: '#64748b' }}>Day-by-day Litres supplied (Morning vs Evening)</div>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', fontSize: '11px', fontWeight: 800 }}>
+              <span style={{ color: '#0284c7' }}>&#9679; AM</span>
+              <span style={{ color: '#f59e0b' }}>&#9679; PM</span>
+            </div>
+          </div>
+          {dailySeries.length === 0 ? (
+            <div style={{ padding: '44px 12px', textAlign: 'center', color: '#64748b', fontWeight: 700, background: '#f8fafc', borderRadius: '10px', fontSize: '13px' }}>
+              No day-wise delivery records found for {monthNames[month - 1]} {year}.
+            </div>
+          ) : (() => {
+            const maxDay = Math.max(10, ...dailySeries.map(d => d.total))
+            return (
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', height: '195px', padding: '12px 8px 6px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9', overflowX: 'auto' }}>
+                {dailySeries.map(d => {
+                  const amH = Math.round((d.morning / maxDay) * 145)
+                  const pmH = Math.round((d.evening / maxDay) * 145)
+                  const fallbackH = (amH + pmH) === 0 ? Math.max(6, Math.round((d.total / maxDay) * 145)) : 0
                   return (
-                    <g key={i}>
-                      <line x1={padL} y1={gy} x2={svgW - padR} y2={gy} stroke="#e2e8f0" strokeDasharray="3 3" />
-                      <text x={padL - 6} y={gy + 4} textAnchor="end" fontSize="10.5" fill="#64748b" fontWeight="700">{Math.round(t * maxLitres)}L</text>
-                    </g>
+                    <div key={d.day} style={{ flex: '1 0 18px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }} title={`Day ${d.day}: Total ${d.total.toFixed(1)}L (AM: ${d.morning.toFixed(1)}L, PM: ${d.evening.toFixed(1)}L)`}>
+                      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', height: '152px', width: '12px', borderRadius: '3px', overflow: 'hidden' }}>
+                        {fallbackH > 0 ? (
+                          <div style={{ height: `${fallbackH}px`, background: '#0284c7' }} />
+                        ) : (
+                          <>
+                            <div style={{ height: `${pmH}px`, background: '#f59e0b' }} />
+                            <div style={{ height: `${amH}px`, background: '#0284c7' }} />
+                          </>
+                        )}
+                      </div>
+                      <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#475569' }}>{d.day}</span>
+                    </div>
                   )
                 })}
-                <polygon fill="url(#pbiArea)" points={areaPts} />
-                <polyline fill="none" stroke="#1565c0" strokeWidth="3.2" points={polyPts} />
-                {pts.map(p => (
-                  <g key={p.Label}>
-                    <circle cx={p.x} cy={p.y} r="5.5" fill="#f2c811" stroke="#0f172a" strokeWidth="2" />
-                    <text x={p.x} y={p.y - 9} textAnchor="middle" fontSize="11" fontWeight="800" fill="#0f172a">{Math.round(p.MilkLitres)}L</text>
-                    <text x={p.x} y={svgH - 8} textAnchor="middle" fontSize="11" fontWeight="800" fill="#334155">{p.Label}</text>
-                  </g>
-                ))}
-              </svg>
-            </div>
-          )
-        })()}
+              </div>
+            )
+          })()}
+        </div>
 
         {/* Top 5 Pending Balances */}
         <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
@@ -520,7 +560,7 @@ export default function Reports({ onNavigate }) {
             <span style={{ fontSize: '11px', fontWeight: 800, color: '#dc2626', background: '#fef2f2', padding: '3px 8px', borderRadius: '6px' }}>Action Required</span>
           </div>
           {topDebtors.length === 0 ? (
-            <div style={{ padding: '36px 12px', textAlign: 'center', color: '#15803d', fontWeight: 800, background: '#f0fdf4', borderRadius: '10px' }}>
+            <div style={{ padding: '28px 12px', textAlign: 'center', color: '#15803d', fontWeight: 800, background: '#f0fdf4', borderRadius: '10px' }}>
               All accounts settled for this selection!
             </div>
           ) : (() => {
@@ -543,7 +583,7 @@ export default function Reports({ onNavigate }) {
           })()}
         </div>
 
-        {/* Vennapusa (Butter) Sales Report Card */}
+        {/* Vennapusa Report */}
         <div style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(217,119,6,0.05)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
             <div>
