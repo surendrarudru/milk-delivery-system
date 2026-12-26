@@ -173,6 +173,19 @@ export default function DeliveryHistory({ customer }) {
     grey: { background: '#f8fafc', border: '1px solid #e2e8f0', color: '#94a3b8', badgeBg: 'transparent', badgeColor: '#94a3b8' }
   }
 
+  const vpByDate = {}
+  const ledgerEntries = Array.isArray(ledgerData?.Entries) ? ledgerData.Entries : []
+  ledgerEntries.forEach(ent => {
+    const dt = String(ent.EntryDate || '').slice(0, 10)
+    const isVp =
+      String(ent.AccountType || '').toLowerCase().includes('veena') ||
+      String(ent.Description || '').toLowerCase().includes('veena')
+    const isDebit = String(ent.EntryType || '').toUpperCase() === 'DEBIT'
+    if (dt.startsWith(monthPrefix) && isVp && isDebit && Number(ent.Amount || 0) > 0) {
+      vpByDate[dt] = (vpByDate[dt] || 0) + Number(ent.Amount || 0)
+    }
+  })
+
   const cells = []
   for (let i = 0; i < firstDayOfWeek; i++) cells.push({ empty: true, key: `e-${i}` })
   for (let d = 1; d <= daysInMonth; d++) {
@@ -181,11 +194,12 @@ export default function DeliveryHistory({ customer }) {
     let qty = 0
     if (dayObj?.Morning?.DeliveryStatus === 'Delivered') qty += Number(dayObj.Morning.MilkQuantity || 0)
     if (dayObj?.Evening?.DeliveryStatus === 'Delivered') qty += Number(dayObj.Evening.MilkQuantity || 0)
+    const vpDayAmt = vpByDate[ds] || 0
     const isFuture = ds > todayStr
     const defQty = Number(customer?.DefaultMilkQuantity || 0)
     let color = 'grey'
     if (!isFuture) color = qty === 0 ? 'red' : defQty > 0 && Math.abs(qty - defQty) > 0.01 ? 'yellow' : 'green'
-    cells.push({ day: d, ds, qty, color, isFuture, key: ds })
+    cells.push({ day: d, ds, qty, vpDayAmt, color, isFuture, key: ds })
   }
 
   const gridTotalQty = Object.values(gridValues).reduce((s, v) => s + Number(v || 0), 0)
@@ -446,12 +460,25 @@ export default function DeliveryHistory({ customer }) {
               return (
                 <div
                   key={c.key}
-                  style={{ background: st.background, border: st.border }}
-                  className="rounded-xl py-1.5 px-1 min-h-[56px] flex flex-col items-center justify-between transition"
+                  style={{ background: st.background, border: c.vpDayAmt > 0 ? '2px solid #c2410c' : st.border }}
+                  title={c.vpDayAmt > 0 ? `Vennapusa taken on ${c.ds}: ₹${c.vpDayAmt}` : undefined}
+                  className="rounded-xl py-1.5 px-1 min-h-[60px] flex flex-col items-center justify-between transition relative"
                 >
-                  <span style={{ color: st.color }} className="text-xs font-extrabold">
-                    {c.day}
-                  </span>
+                  <div className="w-full flex items-center justify-between px-1">
+                    <span style={{ color: st.color }} className="text-xs font-extrabold">
+                      {c.day}
+                    </span>
+                    {c.vpDayAmt > 0 && (
+                      <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-orange-100 border border-orange-300 text-[9px] font-extrabold text-orange-900">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
+                          <ellipse cx="12" cy="5" rx="5" ry="1.8" fill="#9a3412" />
+                          <path d="M8.5 5.5C6.5 8 5 11 5 14.5C5 18.5 8 21 12 21C16 21 19 18.5 19 14.5C19 11 17.5 8 15.5 5.5H8.5Z" fill="#c2410c" />
+                          <path d="M6.5 12.5C9.5 13.8 14.5 13.8 17.5 12.5" stroke="#fed7aa" strokeWidth="1.6" strokeLinecap="round" />
+                        </svg>
+                        {'\u20B9'}{c.vpDayAmt}
+                      </span>
+                    )}
+                  </div>
                   {!c.isFuture ? (
                     <span
                       style={{ background: st.badgeBg, color: st.badgeColor }}
@@ -477,6 +504,14 @@ export default function DeliveryHistory({ customer }) {
           </span>
           <span className="flex items-center gap-1.5">
             <i className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" /> Qty Changed
+          </span>
+          <span className="flex items-center gap-1.5 text-orange-800">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+              <ellipse cx="12" cy="5" rx="5" ry="1.8" fill="#9a3412" />
+              <path d="M8.5 5.5C6.5 8 5 11 5 14.5C5 18.5 8 21 12 21C16 21 19 18.5 19 14.5C19 11 17.5 8 15.5 5.5H8.5Z" fill="#c2410c" />
+              <path d="M6.5 12.5C9.5 13.8 14.5 13.8 17.5 12.5" stroke="#fed7aa" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+            Vennapusa (Soil Pot)
           </span>
           <span className="flex items-center gap-1.5">
             <i className="w-2.5 h-2.5 rounded-xs bg-slate-300 inline-block" /> Future Date
