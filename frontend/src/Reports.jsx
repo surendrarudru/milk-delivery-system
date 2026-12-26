@@ -1318,11 +1318,11 @@ export default function Reports({ onNavigate }) {
 
       {selectedCustomer && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+          style={{ zIndex: 9999 }} className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
           onClick={() => setSelectedCustomer(null)}
         >
           <div
-            className="bg-slate-100 rounded-2xl max-w-4xl w-full max-h-[92vh] overflow-hidden flex flex-col shadow-2xl border border-slate-200"
+            className="bg-slate-100 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl border border-slate-200"
             onClick={(e) => e.stopPropagation()}
           >
             <div
