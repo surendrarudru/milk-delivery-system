@@ -406,12 +406,10 @@ export default function App() {
         </div>
       )}
 
-      <nav className="mobile-bottom-nav" aria-label="Primary 5-Tab Navigation">
+      <nav className="mobile-bottom-nav" aria-label="Primary 5-Tab Navigation" style={{ overflow: 'visible' }}>
         {[
           ['dashboard', 'Dashboard'],
-          ['dailyDelivery', 'Delivery'],
-          ['payments', 'Payments'],
-          ['customers', 'Customers']
+          ['payments', 'Payments']
         ].map(([id, shortLabel]) => {
           const item = visibleMenu.find(([mId]) => mId === id)
           if (!item) return null
@@ -427,6 +425,61 @@ export default function App() {
             </button>
           )
         })}
+
+        {visibleMenu.find(([mId]) => mId === 'dailyDelivery') && (
+          <button
+            type="button"
+            onClick={() => { setMoreOpen(false); go('dailyDelivery') }}
+            style={{
+              position: 'relative',
+              top: '-10px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '3px',
+              padding: '8px 10px',
+              borderRadius: '18px',
+              background: 'linear-gradient(135deg, #db2777 0%, #0b4a8c 100%)',
+              border: '2.5px solid #f2c811',
+              boxShadow: tab === 'dailyDelivery'
+                ? '0 10px 24px rgba(219, 39, 119, 0.45), 0 0 0 3px rgba(242, 200, 17, 0.35)'
+                : '0 8px 18px rgba(11, 74, 140, 0.32)',
+              color: '#ffffff',
+              cursor: 'pointer',
+              transform: tab === 'dailyDelivery' ? 'scale(1.06)' : 'scale(1)',
+              transition: 'all 0.2s ease'
+            }}
+          >
+            <span
+              style={{
+                background: '#ffffff',
+                borderRadius: '10px',
+                padding: '3px 6px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              {NAV_SVGS.dailyDelivery}
+            </span>
+            <span style={{ fontSize: '10.5px', fontWeight: 900, color: '#f2c811', letterSpacing: '0.2px', lineHeight: 1.1 }}>
+              Daily Delivery
+            </span>
+          </button>
+        )}
+
+        {visibleMenu.find(([mId]) => mId === 'customers') && (
+          <button
+            type="button"
+            className={`bottom-nav-btn ${tab === 'customers' ? 'active' : ''}`}
+            onClick={() => { setMoreOpen(false); go('customers') }}
+          >
+            <span className="bottom-nav-icon">{NAV_SVGS.customers}</span>
+            <span className="bottom-nav-text">Customers</span>
+          </button>
+        )}
+
         <button
           type="button"
           className={`bottom-nav-btn ${moreOpen || !['dashboard', 'dailyDelivery', 'payments', 'customers'].includes(tab) ? 'active' : ''}`}
