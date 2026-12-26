@@ -336,7 +336,7 @@ export default function DeliveryEntry() {
                 type="date"
                 value={deliveryDate}
                 onChange={e => setDeliveryDate(e.target.value)}
-                className="bg-slate-900/75 border border-white/15 text-white text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#f2c811]"
+                style={{ colorScheme: "dark" }} className="bg-slate-900/75 border border-white/15 text-white text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#f2c811]"
               />
 
               <input
@@ -496,7 +496,7 @@ export default function DeliveryEntry() {
                             isUndelivered ? 'Delivered' : 'Undelivered'
                           )
                         }
-                        className={`px-3 py-1.5 rounded-lg text-xs font-extrabold text-white shrink-0 cursor-pointer transition ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-extrabold text-white shrink-0 transition disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer ${
                           isUndelivered ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'
                         }`}
                       >
@@ -510,7 +510,7 @@ export default function DeliveryEntry() {
                           type="button"
                           disabled={completed}
                           onClick={() => stepQuantity(customer.CustomerID, -0.25)}
-                          className="w-9 h-8 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 font-black text-base text-slate-700 cursor-pointer"
+                          className="w-9 h-8 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed font-black text-base text-slate-700 cursor-pointer"
                         >
                           &minus;
                         </button>
@@ -527,7 +527,7 @@ export default function DeliveryEntry() {
                           type="button"
                           disabled={completed}
                           onClick={() => stepQuantity(customer.CustomerID, 0.25)}
-                          className="w-9 h-8 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 font-black text-base text-slate-700 cursor-pointer"
+                          className="w-9 h-8 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed font-black text-base text-slate-700 cursor-pointer"
                         >
                           +
                         </button>
