@@ -243,7 +243,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => { setLoginError(''); setShowLoginModal(true) }}
-              style={{ padding: '9px 16px', borderRadius: '10px', border: 'none', background: '#0f4c2e', color: '#fff', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
+              style={{ padding: '9px 16px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)', borderBottom: '3px solid #f2c811', color: '#fff', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
             >
               🔐 Admin / User Login
             </button>
@@ -256,7 +256,7 @@ export default function App() {
           <div onClick={() => setShowLoginModal(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 9999 }}>
             <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '390px', background: '#fff', borderRadius: '20px', padding: '26px 22px', boxShadow: '0 24px 60px rgba(0,0,0,0.3)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ margin: 0, color: '#0f3d28' }}>🛡️ Admin / User Access</h3>
+                <h3 style={{ margin: 0, color: '#0f172a' }}>🛡️ Admin / User Access</h3>
                 <button type="button" onClick={() => setShowLoginModal(false)} style={{ background: '#f1f5f9', border: 'none', width: '32px', height: '32px', borderRadius: '8px', cursor: 'pointer', fontWeight: 700 }}>✕</button>
               </div>
               {loginError && <div style={{ padding: '10px', background: '#fee2e2', color: '#b91c1c', borderRadius: '8px', fontSize: '13px', fontWeight: 600, marginBottom: '12px' }}>{loginError}</div>}
@@ -270,7 +270,58 @@ export default function App() {
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '5px' }}>Security PIN *</label>
-                  <input required type="password" inputMode="numeric" placeholder="Enter PIN" value={loginForm.pin} onChange={e => setLoginForm({ ...loginForm, pin: e.target.value })} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '16px', letterSpacing: '3px' }} />
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginTop: '4px' }}>
+                    {[0, 1, 2, 3].map(idx => (
+                      <input
+                        key={idx}
+                        id={`pin-cube-${idx}`}
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={1}
+                        required
+                        autoFocus={idx === 0}
+                        value={(loginForm.pin || '')[idx] || ''}
+                        onChange={e => {
+                          const digit = e.target.value.replace(/\D/g, '').slice(-1)
+                          const arr = [0, 1, 2, 3].map(i => (loginForm.pin || '')[i] || '')
+                          arr[idx] = digit
+                          setLoginForm({ ...loginForm, pin: arr.join('') })
+                          if (digit && idx < 3) {
+                            const nextEl = document.getElementById(`pin-cube-${idx + 1}`)
+                            if (nextEl) nextEl.focus()
+                          }
+                        }}
+                        onKeyDown={e => {
+                          if (e.key === 'Backspace' && !((loginForm.pin || '')[idx]) && idx > 0) {
+                            const prevEl = document.getElementById(`pin-cube-${idx - 1}`)
+                            if (prevEl) prevEl.focus()
+                          }
+                        }}
+                        onPaste={e => {
+                          e.preventDefault()
+                          const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4)
+                          if (pasted) {
+                            setLoginForm({ ...loginForm, pin: pasted })
+                            const targetEl = document.getElementById(`pin-cube-${Math.min(pasted.length, 3)}`)
+                            if (targetEl) targetEl.focus()
+                          }
+                        }}
+                        style={{
+                          width: '100%',
+                          height: '56px',
+                          textAlign: 'center',
+                          fontSize: '24px',
+                          fontWeight: 900,
+                          borderRadius: '14px',
+                          border: (loginForm.pin || '')[idx] ? '2px solid #0b4a8c' : '2px solid #cbd5e1',
+                          background: (loginForm.pin || '')[idx] ? '#eff6ff' : '#f8fafc',
+                          color: '#0f172a',
+                          outline: 'none',
+                          boxShadow: '0 2px 6px rgba(15, 23, 42, 0.06)'
+                        }}
+                      />
+                    ))}
+                  </div> setLoginForm({ ...loginForm, pin: e.target.value })} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '16px', letterSpacing: '3px' }} />
                 </div>
                 <button type="submit" disabled={loggingIn} style={{ marginTop: '4px', padding: '12px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 800, fontSize: '14.5px', cursor: 'pointer' }}>
                   {loggingIn ? 'Verifying...' : 'Unlock Workspace →'}
