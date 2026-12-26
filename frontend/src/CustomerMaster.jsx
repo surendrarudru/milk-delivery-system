@@ -971,17 +971,34 @@ function CustomerMaster() {
           className="customer-profile-modal"
           onClick={event => event.stopPropagation()}
         >
-          <div className="customer-modal-header">
-            <div>
-              <h2>{selectedCustomer.CustomerName}</h2>
-              <p>{selectedCustomer.CustomerCode}</p>
+          <div
+            className="px-5 py-3.5 text-white flex items-center justify-between border-b-4 shrink-0"
+            style={{
+              background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)',
+              borderBottomColor: '#f2c811',
+            }}
+          >
+            <div className="flex items-center gap-3">
+              <span className="px-2.5 py-1 rounded-lg bg-[#f2c811] text-slate-950 font-mono text-xs font-extrabold">
+                {selectedCustomer.CustomerCode}
+              </span>
+              <div>
+                <div className="text-[10px] font-bold text-sky-200 uppercase tracking-wider">
+                  Customer 360&deg; Profile
+                </div>
+                <h2 style={{ color: '#ffffff', margin: 0 }} className="text-base sm:text-lg font-extrabold leading-tight">
+                  {selectedCustomer.CustomerName}
+                </h2>
+              </div>
             </div>
 
             <button
               type="button"
               onClick={() => setShowProfile(false)}
+              className="px-3 py-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-800 border border-white/15 text-white font-bold text-xs cursor-pointer transition flex items-center gap-1.5"
             >
-              ✕
+              <span>Close</span>
+              <span className="text-[#f2c811]">&#x2715;</span>
             </button>
           </div>
 
