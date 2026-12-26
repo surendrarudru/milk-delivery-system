@@ -294,6 +294,13 @@ export default function Reports({ onNavigate }) {
         const route = inM && inE ? 'AM+PM' : inE ? 'PM' : 'AM'
 
         const milkLitres = Number(r.MilkQuantity ?? r.TotalLitres ?? 0)
+        const dailySub = Number(c.DefaultMilkQuantity ?? c.DefaultQuantity ?? c.DailyQuantity ?? 0)
+        const nowRef = new Date()
+        const refDays =
+          selectedYear === nowRef.getFullYear() && selectedMonth === nowRef.getMonth() + 1
+            ? Math.max(1, nowRef.getDate())
+            : daysInMonth
+        const expectedMonthMilk = dailySub > 0 ? Math.round(dailySub * refDays * 100) / 100 : 0
         const vennapusaAmount = Number(r.VeenaPusaTotal ?? 0)
         const rate = Number(c.VennaPusaRate || DEFAULT_VENNAPUSA_RATE)
         const rawVpQty = Number(r.VeenaPusaQty ?? r.VeenaPusaQuantity ?? 0)
@@ -318,6 +325,8 @@ export default function Reports({ onNavigate }) {
           route,
           isActive: c.IsActive !== false,
           milkLitres,
+          dailySub,
+          expectedMonthMilk,
           vennapusaKg: Math.round(vennapusaKg * 100) / 100,
           vennapusaAmount: Math.round(vennapusaAmount * 100) / 100,
           monthBill: Math.round(monthBill * 100) / 100,
@@ -329,7 +338,7 @@ export default function Reports({ onNavigate }) {
       })
       .filter((c) => c.isActive || Math.abs(c.netBalance) > 0.01 || c.monthBill > 0.01 || c.vennapusaAmount > 0.01)
       .sort((a, b) => String(a.code).localeCompare(String(b.code)))
-  }, [customers, monthlyRows, morningIds, eveningIds, isCurrentUnfinalizedMonth])
+  }, [customers, monthlyRows, morningIds, eveningIds, isCurrentUnfinalizedMonth, selectedYear, selectedMonth, daysInMonth])
 
   const routeFilteredCustomers = useMemo(() => {
     if (routeFilter === 'ALL') return normalizedCustomers
@@ -1136,6 +1145,14 @@ export default function Reports({ onNavigate }) {
             </div>
           </div>
 
+          <div className="bg-slate-50 border-b border-slate-200 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600">
+            <span>Subscription Fill Legend (vs Running Monthly Quota):</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Normal / Default (95–103%)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-violet-500" /> Over-Subscribed (&gt;103%)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Less Subscribed (&lt;95%)</span>
+            </div>
+          </div>
           <div className="overflow-x-auto max-h-[560px]">
             <table className="w-full text-left border-collapse">
               <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -1189,15 +1206,80 @@ export default function Reports({ onNavigate }) {
                       </td>
 
                       <td className="py-2.5 px-3 text-right">
-                        <div className="inline-flex flex-col items-end">
-                          <span className="font-bold text-sky-700">{formatLitres(c.milkLitres)}</span>
-                          <div className="w-20 h-1.5 bg-slate-100 rounded-full mt-1 overflow-hidden">
+                        {(() => {
+                          const target = c.expectedMonthMilk
+                          const ratio = target > 0 ? c.milkLitres / target : 1
+                          const barWidth = target > 0
+                            ? Math.min(100, Math.max(c.milkLitres > 0 ? 8 : 0, Math.round(ratio * 100)))
+                            : milkBarPct
+                          const subState =
+                            target <= 0
+                              ? 'NO_SUB'
+                              : ratio > 1.03
+                              ? 'OVER'
+                              : ratio < 0.95
+                              ? 'LESS'
+                              : 'NORMAL'
+                          const barColor =
+                            subState === 'OVER'
+                              ? '#8b5cf6'
+                              : subState === 'LESS'
+                              ? '#f59e0b'
+                              : subState === 'NORMAL'
+                              ? '#10b981'
+                              : '#0ea5e9'
+                          const textColor =
+                            subState === 'OVER'
+                              ? '#6d28d9'
+                              : subState === 'LESS'
+                              ? '#b45309'
+                              : subState === 'NORMAL'
+                              ? '#047857'
+                              : '#0369a1'
+                          return (
                             <div
-                              className="h-full bg-sky-500 rounded-full"
-                              style={{ width: `${milkBarPct}%` }}
-                            />
-                          </div>
-                        </div>
+                              className="inline-flex flex-col items-end"
+                              title={target > 0 ? `Delivered: ${c.milkLitres.toFixed(2)}L | Expected (${c.dailySub}L/day): ${target.toFixed(2)}L` : `${c.milkLitres.toFixed(2)}L`}
+                            >
+                              <div className="flex items-center gap-1">
+                                <span className="font-bold" style={{ color: textColor }}>
+                                  {formatLitres(c.milkLitres)}
+                                </span>
+                                {target > 0 && (
+                                  <span
+                                    className="text-[9px] font-extrabold px-1 rounded"
+                                    style={{
+                                      background:
+                                        subState === 'OVER'
+                                          ? '#ede9fe'
+                                          : subState === 'LESS'
+                                          ? '#fef3c7'
+                                          : '#d1fae5',
+                                      color: textColor,
+                                    }}
+                                  >
+                                    {subState === 'OVER'
+                                      ? `+${(c.milkLitres - target).toFixed(1)}L`
+                                      : subState === 'LESS'
+                                      ? `${Math.round(ratio * 100)}%`
+                                      : 'OK'}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="w-24 h-1.5 bg-slate-100 rounded-full mt-1 overflow-hidden">
+                                <div
+                                  className="h-full rounded-full transition-all"
+                                  style={{ width: `${barWidth}%`, backgroundColor: barColor }}
+                                />
+                              </div>
+                              {target > 0 && (
+                                <span className="text-[9.5px] text-slate-400 mt-0.5">
+                                  Sub: {target.toFixed(1)}L ({c.dailySub}L/d)
+                                </span>
+                              )}
+                            </div>
+                          )
+                        })()}
                       </td>
 
                       <td className="py-2.5 px-3 text-center">
