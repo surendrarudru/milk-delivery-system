@@ -24,8 +24,7 @@ const ALL_MENU = [
   ['eveningRoute', 'Evening Route', '🌆', ['Admin', 'User']],
   ['dailyDelivery', 'Daily Delivery', '🚚', ['Admin', 'User']],
   ['monthlyBills', 'Monthly Bills', '🧾', ['Admin']],
-  ['payments', 'Payments', '💳', ['Admin', 'User']],
-  ['reports', 'Reports', '📈', ['Admin']],
+  ['payments', 'Payments', '💳', ['Admin', 'User']],],
   ['marketingAds', 'Veenapusa Ads', '🧈', ['Admin']],
   ['auditLog', 'Audit Log', '🛡️', ['Admin']],
   ['coOwnerView', 'Co-Owner Telugu View', '🎙️', ['Admin']]
@@ -49,12 +48,12 @@ const TAB_TO_PATH = {
   dailyDelivery: '/delivery',
   monthlyBills: '/billing',
   payments: '/payments',
-  reports: '/reports',
+  
   marketingAds: '/ads',
   auditLog: '/audit',
   coOwnerView: '/co-owner',
 }
-const PATH_TO_TAB = Object.fromEntries(Object.entries(TAB_TO_PATH).map(([k, v]) => [v, k]))
+const PATH_TO_TAB = { ...Object.fromEntries(Object.entries(TAB_TO_PATH).map(([k, v]) => [v, k])), '/reports': 'dashboard' }
 
 export default function App() {
   try {
@@ -254,14 +253,7 @@ export default function App() {
                   </div>
                 )}
               </div>
-              <div className="quick-access-grid">
-                {visibleCards.map(([id, icon, title, desc]) => (
-                  <div className="quick-card" key={id}>
-                    <div className="quick-card-icon">{icon}</div><h4>{title}</h4><p>{desc}</p>
-                    <button onClick={() => go(id)}>Open {title}</button>
-                  </div>
-                ))}
-              </div>
+              <Reports />
             </div>
           )}
           {tab === 'customers' && <CustomerMaster />}
@@ -270,7 +262,6 @@ export default function App() {
           {tab === 'dailyDelivery' && <DeliveryEntry />}
           {tab === 'monthlyBills' && role === 'Admin' && <MonthlyBilling />}
           {tab === 'payments' && <CustomerPayments />}
-          {tab === 'reports' && role === 'Admin' && <Reports />}
           {tab === 'marketingAds' && role === 'Admin' && <MarketingAds />}
           {tab === 'auditLog' && role === 'Admin' && <AuditLog currentUser={adminAuth} />}
           {tab === 'coOwnerView' && role === 'Admin' && <PartnerPortal />}
