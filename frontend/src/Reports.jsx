@@ -16,6 +16,7 @@ export default function Reports({ onNavigate }) {
   const [search, setSearch] = useState('')
   const [dueFilter, setDueFilter] = useState('ALL')
   const [selectedCustomer, setSelectedCustomer] = useState(null)
+  const [hoveredDay, setHoveredDay] = useState(null)
   const [loading, setLoading] = useState(true)
   const matrixRef = useRef(null)
 
@@ -527,32 +528,51 @@ export default function Reports({ onNavigate }) {
           )
         })()}
 
-        {/* 1. Daily Milk Delivery Pulse - 3-Line Chart (Morning, Evening, Total Litres) */}
-        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '6px' }}>
+        {/* 1. Daily Milk Delivery Pulse - Full-Width Crisp 3-Line Chart (Morning, Evening, Total Litres) */}
+        <div style={{ gridColumn: '1 / -1', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '18px 20px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Daily Milk Delivery Pulse ({monthNames[month - 1]})</div>
-              <div style={{ fontSize: '11.5px', color: '#64748b' }}>3-Line Trend: Morning, Evening &amp; Total Litres</div>
+              <div style={{ fontSize: '15.5px', fontWeight: 900, color: '#0f172a' }}>Daily Milk Delivery Pulse ({monthNames[month - 1]} {year})</div>
+              <div style={{ fontSize: '12px', color: '#64748b' }}>Hover or tap any date to inspect exact Morning, Evening &amp; Total Litres</div>
             </div>
-            <div style={{ display: 'flex', gap: '10px', fontSize: '11px', fontWeight: 800 }}>
-              <span style={{ color: '#0f766e' }}>&#9679; Total</span>
-              <span style={{ color: '#0284c7' }}>&#9679; Morning</span>
-              <span style={{ color: '#f59e0b' }}>&#9679; Evening</span>
-            </div>
+
+            {(() => {
+              const activePt = hoveredDay || (dailySeries.length > 0 ? dailySeries[dailySeries.length - 1] : null)
+              return (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  {activePt && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#f1f5f9', padding: '6px 12px', borderRadius: '9px', border: '1px solid #cbd5e1', fontSize: '12.5px', fontWeight: 800 }}>
+                      <span style={{ color: '#0f172a' }}>Day {activePt.day}:</span>
+                      <span style={{ color: '#0f766e' }}>Total {activePt.total.toFixed(1)} L</span>
+                      <span style={{ color: '#cbd5e1' }}>|</span>
+                      <span style={{ color: '#0284c7' }}>Morning {activePt.morning.toFixed(1)} L</span>
+                      <span style={{ color: '#cbd5e1' }}>|</span>
+                      <span style={{ color: '#d97706' }}>Evening {activePt.evening.toFixed(1)} L</span>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: '12px', fontSize: '12px', fontWeight: 800 }}>
+                    <span style={{ color: '#0f766e' }}>&#9679; Total</span>
+                    <span style={{ color: '#0284c7' }}>&#9679; Morning</span>
+                    <span style={{ color: '#d97706' }}>&#9679; Evening</span>
+                  </div>
+                </div>
+              )
+            })()}
           </div>
+
           {loading ? (
-            <div style={{ padding: '44px 12px', textAlign: 'center', color: '#64748b', fontWeight: 700, background: '#f8fafc', borderRadius: '10px', fontSize: '13px' }}>
+            <div style={{ padding: '48px 12px', textAlign: 'center', color: '#64748b', fontWeight: 700, background: '#f8fafc', borderRadius: '10px', fontSize: '13px' }}>
               Loading daily delivery pulse...
             </div>
           ) : dailySeries.length === 0 ? (
-            <div style={{ padding: '44px 12px', textAlign: 'center', color: '#64748b', fontWeight: 700, background: '#f8fafc', borderRadius: '10px', fontSize: '13px' }}>
+            <div style={{ padding: '48px 12px', textAlign: 'center', color: '#64748b', fontWeight: 700, background: '#f8fafc', borderRadius: '10px', fontSize: '13px' }}>
               No day-wise delivery records found for {monthNames[month - 1]} {year}.
             </div>
           ) : (() => {
-            const maxDay = Math.max(10, ...dailySeries.map(d => d.total))
-            const svgW = Math.max(540, dailySeries.length * 26)
-            const svgH = 200
-            const padL = 38, padR = 16, padT = 22, padB = 26
+            const maxDay = Math.ceil(Math.max(10, ...dailySeries.map(d => d.total)) / 5) * 5
+            const svgW = 1040
+            const svgH = 265
+            const padL = 44, padR = 24, padT = 26, padB = 34
             const plotW = svgW - padL - padR
             const plotH = svgH - padT - padB
             const stepX = plotW / Math.max(1, dailySeries.length - 1)
@@ -570,40 +590,59 @@ export default function Reports({ onNavigate }) {
             const amLine = pts.map(p => `${p.x},${p.yAm}`).join(' ')
             const pmLine = pts.map(p => `${p.x},${p.yPm}`).join(' ')
             const totArea = `${pts[0].x},${padT + plotH} ${totLine} ${pts[pts.length - 1].x},${padT + plotH}`
+            const showEvery = dailySeries.length > 20 ? 2 : 1
             return (
-              <div style={{ overflowX: 'auto', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', minWidth: '460px', height: '195px', display: 'block' }}>
+              <div style={{ background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '6px' }}>
+                <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: '250px', display: 'block' }}>
                   <defs>
                     <linearGradient id="totPulseFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#0f766e" stopOpacity="0.18" />
+                      <stop offset="0%" stopColor="#0f766e" stopOpacity="0.16" />
                       <stop offset="100%" stopColor="#0f766e" stopOpacity="0.01" />
                     </linearGradient>
                   </defs>
-                  {[0, 0.5, 1].map((t, i) => {
+                  {[0, 0.25, 0.5, 0.75, 1].map((t, i) => {
                     const gy = padT + plotH - t * plotH
                     return (
                       <g key={i}>
-                        <line x1={padL} y1={gy} x2={svgW - padR} y2={gy} stroke="#e2e8f0" strokeDasharray="3 3" />
-                        <text x={padL - 5} y={gy + 3.5} textAnchor="end" fontSize="9.5" fill="#64748b" fontWeight="700">{Math.round(t * maxDay)}L</text>
+                        <line x1={padL} y1={gy} x2={svgW - padR} y2={gy} stroke="#e2e8f0" strokeDasharray={t === 0 ? undefined : '4 4'} />
+                        <text x={padL - 8} y={gy + 4} textAnchor="end" fontSize="11" fill="#64748b" fontWeight="700">{Math.round(t * maxDay)}L</text>
                       </g>
                     )
                   })}
                   <polygon fill="url(#totPulseFill)" points={totArea} />
-                  <polyline fill="none" stroke="#0f766e" strokeWidth="2.8" points={totLine} />
-                  <polyline fill="none" stroke="#0284c7" strokeWidth="2.2" points={amLine} />
-                  <polyline fill="none" stroke="#f59e0b" strokeWidth="2.2" points={pmLine} />
-                  {pts.map(p => (
-                    <g key={p.day}>
-                      <title>{`Day ${p.day}: Total ${p.total.toFixed(1)}L | Morning ${p.morning.toFixed(1)}L | Evening ${p.evening.toFixed(1)}L`}</title>
-                      <circle cx={p.x} cy={p.yTot} r="3.8" fill="#0f766e" stroke="#fff" strokeWidth="1.3" />
-                      <circle cx={p.x} cy={p.yAm} r="3.2" fill="#0284c7" stroke="#fff" strokeWidth="1.2" />
-                      <circle cx={p.x} cy={p.yPm} r="3.2" fill="#f59e0b" stroke="#fff" strokeWidth="1.2" />
-                      {(dailySeries.length <= 16 || p.day % 2 === 1 || p.day === dailySeries[dailySeries.length - 1].day) && (
-                        <text x={p.x} y={p.yTot - 7} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f766e">{Math.round(p.total)}</text>
-                      )}
-                      <text x={p.x} y={svgH - 7} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#475569">{p.day}</text>
-                    </g>
-                  ))}
+                  <polyline fill="none" stroke="#0f766e" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" points={totLine} />
+                  <polyline fill="none" stroke="#0284c7" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" points={amLine} />
+                  <polyline fill="none" stroke="#f59e0b" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" points={pmLine} />
+                  {pts.map((p, idx) => {
+                    const isActive = hoveredDay?.day === p.day
+                    const showLabel = isActive || idx % showEvery === 0 || idx === pts.length - 1
+                    return (
+                      <g
+                        key={p.day}
+                        style={{ cursor: 'pointer' }}
+                        onMouseEnter={() => setHoveredDay(p)}
+                        onClick={() => setHoveredDay(p)}
+                      >
+                        {isActive && (
+                          <line x1={p.x} y1={padT} x2={p.x} y2={padT + plotH} stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="3 3" />
+                        )}
+                        <circle cx={p.x} cy={p.yTot} r={isActive ? '6' : '4.2'} fill="#0f766e" stroke="#fff" strokeWidth="1.5" />
+                        <circle cx={p.x} cy={p.yPm} r={isActive ? '5.5' : '3.8'} fill="#f59e0b" stroke="#fff" strokeWidth="1.4" />
+                        <circle cx={p.x} cy={p.yAm} r={isActive ? '5.5' : '3.8'} fill="#0284c7" stroke="#fff" strokeWidth="1.4" />
+                        {showLabel && (
+                          <>
+                            <text x={p.x} y={p.yTot - 8} textAnchor="middle" fontSize="11" fontWeight="900" fill="#0f766e">{p.total.toFixed(0)}</text>
+                            <text x={p.x} y={p.yPm - 7} textAnchor="middle" fontSize="10" fontWeight="800" fill="#b45309">{p.evening.toFixed(0)}</text>
+                            <text x={p.x} y={p.yAm + 14} textAnchor="middle" fontSize="10" fontWeight="800" fill="#0369a1">{p.morning.toFixed(0)}</text>
+                          </>
+                        )}
+                        <text x={p.x} y={svgH - 9} textAnchor="middle" fontSize="11.5" fontWeight={isActive ? '900' : '700'} fill={isActive ? '#0f172a' : '#475569'}>
+                          {p.day}
+                        </text>
+                        <rect x={p.x - stepX / 2} y={padT} width={Math.max(16, stepX)} height={plotH + 24} fill="transparent" />
+                      </g>
+                    )
+                  })}
                 </svg>
               </div>
             )
