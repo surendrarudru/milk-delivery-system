@@ -247,9 +247,9 @@ export default function PartnerPortal() {
   const totalPendingCount = Number(data?.MorningPendingCount || 0) + Number(data?.EveningPendingCount || 0)
 
   return (
-    <div style={{ display: 'grid', gap: '18px', maxWidth: '1120px', margin: '0 auto' }}>
+    <div style={{ display: 'grid', gap: '18px', maxWidth: '1120px', margin: '0 auto', paddingBottom: '96px' }}>
       {/* Royal Forest-Green & Gold Partner Hero Card */}
-      <div style={{ background: 'radial-gradient(circle at top right, #166534 0%, #0b3b1e 60%, #052010 100%)', color: '#fff', padding: '20px 22px', borderRadius: '22px', border: '1px solid rgba(245, 158, 11, 0.35)', boxShadow: '0 12px 28px rgba(11, 59, 30, 0.24)' }}>
+      <div style={{ background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)', borderBottom: '4px solid #f2c811', color: '#fff', padding: '20px 22px', borderRadius: '22px', border: '1px solid rgba(242, 200, 17, 0.35)', boxShadow: '0 12px 28px rgba(15, 23, 42, 0.24)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
           <div onClick={playOneTapTodayBriefing} style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, minWidth: '250px', cursor: 'pointer' }}>
             <img src="/BujjiAayi.webp" alt="BujjiAyyi" style={{ width: '74px', height: '74px', objectFit: 'contain', borderRadius: '50%', background: '#fff', padding: '5px', border: isSpeaking ? '4px solid #f59e0b' : '3px solid #fcd34d', boxShadow: '0 8px 20px rgba(0,0,0,0.3)' }} />
@@ -258,14 +258,14 @@ export default function PartnerPortal() {
                 📅 {data?.DateFormatted || ''} • 🔊 తెలుగు వాయిస్ రిపోర్ట్
               </span>
               <h2 style={{ margin: '8px 0 3px', fontSize: '21px', fontWeight: 900, color: '#fff' }}>బుజ్జి ఆయి — డెలివరీ పార్టనర్ వ్యూ</h2>
-              <div style={{ fontSize: '13px', color: '#d1fae5', fontWeight: 600 }}>ఈరోజు మొత్తం పాలు: <strong style={{ color: '#fbbf24' }}>{totalTodayLitres} L</strong> • డెలివరీలు: <strong>{totalDeliveredCount}</strong></div>
+              <div style={{ fontSize: '13px', color: '#bae6fd', fontWeight: 600 }}>ఈరోజు మొత్తం పాలు: <strong style={{ color: '#fbbf24' }}>{totalTodayLitres} L</strong> • డెలివరీలు: <strong>{totalDeliveredCount}</strong></div>
             </div>
           </div>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             {isSpeaking ? (
               <button type="button" onClick={stopVoice} style={{ padding: '13px 18px', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '13px', fontWeight: 900, fontSize: '15px', cursor: 'pointer', boxShadow: '0 6px 16px rgba(239, 68, 68, 0.35)' }}>⏹ ఆపండి</button>
             ) : (
-              <button type="button" onClick={playOneTapTodayBriefing} disabled={!data} style={{ padding: '13px 20px', background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', color: '#0b3b1e', border: 'none', borderRadius: '13px', fontWeight: 900, fontSize: '15px', cursor: 'pointer', boxShadow: '0 6px 16px rgba(245, 158, 11, 0.35)' }}>🔊 తెలుగులో వినండి</button>
+              <button type="button" onClick={playOneTapTodayBriefing} disabled={!data} style={{ padding: '13px 20px', background: '#f2c811', color: '#0f172a', border: 'none', borderRadius: '13px', fontWeight: 900, fontSize: '15px', cursor: 'pointer', boxShadow: '0 6px 16px rgba(245, 158, 11, 0.35)' }}>🔊 తెలుగులో వినండి</button>
             )}
             <button type="button" onClick={() => loadTodayReport()} disabled={loading} style={{ padding: '13px 16px', background: 'rgba(255,255,255,0.14)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', borderRadius: '13px', fontWeight: 800, fontSize: '14px', cursor: 'pointer' }}>{loading ? 'లోడ్...' : '↻ రిఫ్రెష్'}</button>
           </div>
