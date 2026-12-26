@@ -602,15 +602,6 @@ export default function Reports({ onNavigate }) {
                 ))}
               </select>
 
-              {onNavigate && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('dailyDelivery')}
-                  className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-white text-xs font-semibold shadow-sm transition"
-                >
-                  + Daily Entry
-                </button>
-              )}
 
               <button
                 type="button"
