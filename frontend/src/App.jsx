@@ -24,7 +24,7 @@ const ALL_MENU = [
   ['eveningRoute', 'Evening Route', '🌆', ['Admin', 'User']],
   ['dailyDelivery', 'Daily Delivery', '🚚', ['Admin', 'User']],
   ['monthlyBills', 'Monthly Bills', '🧾', ['Admin']],
-  ['payments', 'Payments', '💳', ['Admin', 'User']],],
+  ['payments', 'Payments', '💳', ['Admin', 'User']],
   ['marketingAds', 'Veenapusa Ads', '🧈', ['Admin']],
   ['auditLog', 'Audit Log', '🛡️', ['Admin']],
   ['coOwnerView', 'Co-Owner Telugu View', '🎙️', ['Admin']]
