@@ -15,7 +15,7 @@ def get_supabase_conn():
         port=5432,
         dbname="postgres",
         user="postgres.ypepebjequwuotrpaalk",
-        password="Whitu@20002026",
+        password=os.getenv("DB_PASSWORD", ""),
         sslmode="require"
     )
 

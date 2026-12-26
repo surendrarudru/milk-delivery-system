@@ -7,7 +7,7 @@ if os.getenv("RENDER") or os.getenv("DATABASE_URL"):
     pg_url = URL.create(
         drivername="postgresql+psycopg2",
         username="postgres.ypepebjequwuotrpaalk",
-        password="Whitu@20002026",
+        password=os.getenv("DB_PASSWORD", ""),
         host="aws-0-ap-south-1" + ".pooler." + "supabase.com",
         port=6543,
         database="postgres",
