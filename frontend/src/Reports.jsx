@@ -22,13 +22,14 @@ export default function Reports({ onNavigate }) {
     setLoading(true)
     try {
       const mCount = Math.max(1, (year - 2026) * 12 + (month - 10) + 1)
-      const [sumRes, mRes, eRes, billRes, ovRes, trRes] = await Promise.all([
+      const [sumRes, mRes, eRes, billRes, ovRes, trRes, vpRes] = await Promise.all([
         fetch(`${API_URL}/customers-summary`),
         fetch(`${API_URL}/routes/morning`),
         fetch(`${API_URL}/routes/evening`),
         fetch(`${API_URL}/billing/monthly-summary/${year}/${month}`),
         fetch(`${API_URL}/reports/monthly-overview/${year}/${month}`),
-        fetch(`${API_URL}/reports/trends?year=${year}&month=${month}&months=${mCount}`)
+        fetch(`${API_URL}/reports/trends?year=${year}&month=${month}&months=${mCount}`),
+        fetch(`${API_URL}/veenapusa?year=${year}&month=${month}`).catch(() => ({ ok: false }))
       ])
       if (sumRes.ok) setCustomers(await sumRes.json())
       if (mRes.ok) {
@@ -40,6 +41,22 @@ export default function Reports({ onNavigate }) {
         setEveningIds(new Set((Array.isArray(eList) ? eList : []).map(x => Number(x.CustomerID))))
       }
 
+      const vpMap = {}
+      if (vpRes && vpRes.ok) {
+        const vpList = await vpRes.json()
+        if (Array.isArray(vpList)) {
+          vpList.forEach(item => {
+            const dStr = String(item.DeliveryDate || item.Date || '')
+            const matchesMonth = !dStr || dStr.startsWith(`${year}-${String(month).padStart(2, '0')}`)
+            if (!matchesMonth) return
+            const cid = Number(item.CustomerID)
+            if (!vpMap[cid]) vpMap[cid] = { qty: 0, total: 0 }
+            vpMap[cid].qty += Number(item.Quantity ?? item.WeightKg ?? item.Kg ?? 0)
+            vpMap[cid].total += Number(item.TotalAmount ?? item.Amount ?? 0)
+          })
+        }
+      }
+
       const billJson = billRes.ok ? await billRes.json() : {}
       const ovJson = ovRes.ok ? await ovRes.json() : []
       const bRows = Array.isArray(billJson?.Rows) ? billJson.Rows : []
@@ -49,17 +66,21 @@ export default function Reports({ onNavigate }) {
       if (bRows.some(x => x.Bill)) {
         setMonthlyRows(bRows.map(x => {
           const ov = ovMap[x.CustomerID] || {}
+          const vp = vpMap[Number(x.CustomerID)] || { qty: 0, total: 0 }
           const billQty = Number(x.Bill?.MilkQuantity || 0)
           const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? ov.MilkLitres ?? 0)
           const billPaid = Number(x.Bill?.AmountPaid || 0)
           const ovPaid = Number(ov.AmountPaid || 0)
+          const vpQty = Number(x.Bill?.VeenaPusaQuantity ?? ov.VeenaPusaQuantity ?? vp.qty ?? 0)
+          const vpTotal = Number(x.Bill?.VeenaPusaTotal ?? ov.VeenaPusaTotal ?? vp.total ?? 0)
           return {
             CustomerID: x.CustomerID,
             CustomerCode: x.CustomerCode,
             CustomerName: x.CustomerName,
             MilkQuantity: billQty > 0 ? billQty : ovQty,
             MilkTotal: Number(x.Bill?.MilkTotal || 0),
-            VeenaPusaTotal: Number(x.Bill?.VeenaPusaTotal || 0),
+            VeenaPusaQty: vpQty,
+            VeenaPusaTotal: vpTotal,
             PreviousDue: Number(x.Bill?.PreviousDue ?? ov.PreviousDue ?? 0),
             AmountPaid: billPaid > 0 ? billPaid : ovPaid,
             BillStatus: x.Bill?.BillStatus || ov.BillStatus || '',
@@ -67,11 +88,31 @@ export default function Reports({ onNavigate }) {
           }
         }))
       } else {
-        setMonthlyRows(Array.isArray(ovJson) ? ovJson.map(o => ({
-          ...o,
-          MilkQuantity: Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? o.MilkLitres ?? 0),
-          BillObj: null
-        })) : [])
+        const baseList = Array.isArray(ovJson) ? ovJson : []
+        const seen = new Set(baseList.map(o => Number(o.CustomerID)))
+        const combined = baseList.map(o => {
+          const vp = vpMap[Number(o.CustomerID)] || { qty: 0, total: 0 }
+          return {
+            ...o,
+            MilkQuantity: Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? o.MilkLitres ?? 0),
+            VeenaPusaQty: Number(o.VeenaPusaQuantity ?? vp.qty ?? 0),
+            VeenaPusaTotal: Number(o.VeenaPusaTotal ?? vp.total ?? 0),
+            BillObj: null
+          }
+        })
+        Object.keys(vpMap).forEach(cidStr => {
+          const cid = Number(cidStr)
+          if (!seen.has(cid)) {
+            combined.push({
+              CustomerID: cid,
+              MilkQuantity: 0,
+              VeenaPusaQty: vpMap[cid].qty,
+              VeenaPusaTotal: vpMap[cid].total,
+              BillObj: null
+            })
+          }
+        })
+        setMonthlyRows(combined)
       }
       if (trRes.ok) {
         const td = await trRes.json()
@@ -122,7 +163,9 @@ export default function Reports({ onNavigate }) {
       const r = mMap[cid] || {}
       const shift = resolveShift(cid)
       const milkQty = Number(r.MilkQuantity ?? r.TotalLitres ?? 0)
-      const monthBill = (Number(r.MilkTotal ?? 0) + Number(r.VeenaPusaTotal ?? 0)) || Number(r.CurrentMonthBill ?? 0)
+      const vpQty = Number(r.VeenaPusaQty ?? r.VeenaPusaQuantity ?? 0)
+      const vpTotal = Number(r.VeenaPusaTotal ?? 0)
+      const monthBill = (Number(r.MilkTotal ?? 0) + vpTotal) || Number(r.CurrentMonthBill ?? 0)
       const oldDue = Number(r.PreviousDue ?? 0)
       const paidAmt = Number(r.AmountPaid ?? 0)
 
@@ -142,6 +185,8 @@ export default function Reports({ onNavigate }) {
         CustomerName: r.CustomerName || c.CustomerName || '',
         Shift: shift,
         MilkQuantity: milkQty,
+        VeenaPusaQty: Math.round(vpQty * 100) / 100,
+        VeenaPusaTotal: Math.round(vpTotal * 100) / 100,
         MonthBill: Math.round(monthBill * 100) / 100,
         OldDue: Math.round(oldDue * 100) / 100,
         PaidAmt: Math.round(paidAmt * 100) / 100,
@@ -155,11 +200,12 @@ export default function Reports({ onNavigate }) {
     const q = search.trim().toLowerCase()
     return mergedRows.filter(r => {
       const isInactive = r.FullCust && r.FullCust.IsActive === false
-      if (isInactive && Math.abs(r.NetDue) <= 0.01 && r.MonthBill <= 0.01) return false
+      if (isInactive && Math.abs(r.NetDue) <= 0.01 && r.MonthBill <= 0.01 && r.VeenaPusaTotal <= 0.01) return false
       if (routeFilter === 'MORNING' && r.Shift !== 'MORNING' && r.Shift !== 'BOTH') return false
       if (routeFilter === 'EVENING' && r.Shift !== 'EVENING' && r.Shift !== 'BOTH') return false
       if (dueFilter === 'DUE' && r.NetDue <= 0.01) return false
       if (dueFilter === 'PAID' && r.NetDue > 0.01) return false
+      if (dueFilter === 'VENNAPUSA' && r.VeenaPusaQty <= 0 && r.VeenaPusaTotal <= 0) return false
       if (!q) return true
       return String(r.CustomerName || '').toLowerCase().includes(q) || String(r.CustomerCode || '').toLowerCase().includes(q)
     })
@@ -168,6 +214,9 @@ export default function Reports({ onNavigate }) {
   const totals = useMemo(() => {
     const base = filteredRows.reduce((acc, r) => {
       acc.litres += Number(r.MilkQuantity || 0)
+      acc.vpQty += Number(r.VeenaPusaQty || 0)
+      acc.vpTotal += Number(r.VeenaPusaTotal || 0)
+      if (r.VeenaPusaQty > 0 || r.VeenaPusaTotal > 0) acc.vpCustomers += 1
       acc.monthBill += r.MonthBill
       acc.oldDue += r.OldDue
       acc.paid += r.PaidAmt
@@ -176,9 +225,8 @@ export default function Reports({ onNavigate }) {
         acc.dueCustomers += 1
       }
       return acc
-    }, { litres: 0, monthBill: 0, oldDue: 0, paid: 0, netDue: 0, dueCustomers: 0 })
+    }, { litres: 0, vpQty: 0, vpTotal: 0, vpCustomers: 0, monthBill: 0, oldDue: 0, paid: 0, netDue: 0, dueCustomers: 0 })
 
-    // Use trendsData current month point as fallback when unfinalized month rows show 0
     if (routeFilter === 'ALL' && trendsData.length > 0) {
       const latest = trendsData[trendsData.length - 1]
       if (base.litres <= 0 && Number(latest?.MilkLitres || 0) > 0) base.litres = Number(latest.MilkLitres)
@@ -191,6 +239,13 @@ export default function Reports({ onNavigate }) {
     return [...filteredRows]
       .filter(r => r.NetDue > 0.01)
       .sort((a, b) => b.NetDue - a.NetDue)
+      .slice(0, 5)
+  }, [filteredRows])
+
+  const topVennapusa = useMemo(() => {
+    return [...filteredRows]
+      .filter(r => r.VeenaPusaQty > 0 || r.VeenaPusaTotal > 0)
+      .sort((a, b) => (b.VeenaPusaTotal || b.VeenaPusaQty) - (a.VeenaPusaTotal || a.VeenaPusaQty))
       .slice(0, 5)
   }, [filteredRows])
 
@@ -208,11 +263,22 @@ export default function Reports({ onNavigate }) {
   }
 
   function downloadCsv() {
-    const lines = ['Code,Customer Name,Route,Milk Litres,Month Bill,Old Due,Paid,Net Balance']
-    filteredRows.forEach(r => lines.push([r.CustomerCode, `"${String(r.CustomerName || '').replace(/"/g, '""')}"`, r.Shift, Number(r.MilkQuantity || 0).toFixed(2), r.MonthBill.toFixed(2), r.OldDue.toFixed(2), r.PaidAmt.toFixed(2), r.NetDue.toFixed(2)].join(',')))
+    const lines = ['Code,Customer Name,Route,Milk Litres,Vennapusa Kg,Vennapusa Amount,Month Bill,Old Due,Paid,Net Balance']
+    filteredRows.forEach(r => lines.push([
+      r.CustomerCode,
+      `"${String(r.CustomerName || '').replace(/"/g, '""')}"`,
+      r.Shift,
+      Number(r.MilkQuantity || 0).toFixed(2),
+      r.VeenaPusaQty.toFixed(2),
+      r.VeenaPusaTotal.toFixed(2),
+      r.MonthBill.toFixed(2),
+      r.OldDue.toFixed(2),
+      r.PaidAmt.toFixed(2),
+      r.NetDue.toFixed(2)
+    ].join(',')))
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }))
-    a.download = `Milk_Report_${year}_${String(month).padStart(2, '0')}.csv`
+    a.download = `Milk_Vennapusa_Report_${year}_${String(month).padStart(2, '0')}.csv`
     a.click()
   }
 
@@ -220,6 +286,7 @@ export default function Reports({ onNavigate }) {
 
   return (
     <div style={{ display: 'grid', gap: '16px' }}>
+      {/* Executive Header + Slicers */}
       <div style={{
         background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #0b4a8c 100%)',
         color: '#fff',
@@ -238,7 +305,7 @@ export default function Reports({ onNavigate }) {
             {monthNames[month - 1]} {year} ({TELUGU_MONTHS[month - 1]})
           </div>
           <h2 style={{ margin: '3px 0 0', fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
-            Milk Delivery Executive Dashboard
+            Milk &amp; Vennapusa Executive Dashboard
           </h2>
         </div>
 
@@ -281,18 +348,18 @@ export default function Reports({ onNavigate }) {
         </div>
       </div>
 
-      {/* 5 Purpose-Driven Actionable KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '12px' }}>
+      {/* 6 Purpose-Driven Actionable KPI Cards (Including Vennapusa!) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '12px' }}>
         <div
           onClick={() => onNavigate && onNavigate('customers')}
           title="Manage Customer Master & Rates"
           style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #1565c0', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
             <span>Active Customers</span>
             <span style={{ color: '#1565c0' }}>Manage &rarr;</span>
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 900, color: '#0f172a', marginTop: '4px' }}>{routeCounts.active}</div>
+          <div style={{ fontSize: '23px', fontWeight: 900, color: '#0f172a', marginTop: '4px' }}>{routeCounts.active}</div>
           <div style={{ fontSize: '11.5px', color: '#1565c0', fontWeight: 700, marginTop: '2px' }}>AM: {routeCounts.morning} &bull; PM: {routeCounts.evening}</div>
         </div>
 
@@ -301,12 +368,25 @@ export default function Reports({ onNavigate }) {
           title="Enter Today's Morning & Evening Milk"
           style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0284c7', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
             <span>Milk Volume</span>
             <span style={{ color: '#0284c7' }}>Enter &rarr;</span>
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 900, color: '#0369a1', marginTop: '4px' }}>{totals.litres.toFixed(1)} L</div>
+          <div style={{ fontSize: '23px', fontWeight: 900, color: '#0369a1', marginTop: '4px' }}>{totals.litres.toFixed(1)} L</div>
           <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>{filteredRows.length} {routeFilter === 'ALL' ? 'total' : routeFilter.toLowerCase()} accounts</div>
+        </div>
+
+        <div
+          onClick={() => onNavigate && onNavigate('veenapusa')}
+          title="Open Vennapusa Sales & Entries"
+          style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #fde68a', borderLeft: '4px solid #d97706', boxShadow: '0 2px 8px rgba(217,119,6,0.06)' }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#92400e', fontWeight: 800, textTransform: 'uppercase' }}>
+            <span>Vennapusa</span>
+            <span style={{ color: '#d97706' }}>Entry &rarr;</span>
+          </div>
+          <div style={{ fontSize: '23px', fontWeight: 900, color: '#b45309', marginTop: '4px' }}>{totals.vpQty.toFixed(1)} Kg</div>
+          <div style={{ fontSize: '11.5px', color: '#d97706', fontWeight: 700, marginTop: '2px' }}>&#8377;{totals.vpTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({totals.vpCustomers} buyers)</div>
         </div>
 
         <div
@@ -314,12 +394,12 @@ export default function Reports({ onNavigate }) {
           title="Generate & Print Monthly Bills"
           style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0d9488', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
             <span>{monthNames[month - 1]} Billed</span>
             <span style={{ color: '#0d9488' }}>Bills &rarr;</span>
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 900, color: '#0f766e', marginTop: '4px' }}>&#8377;{totals.monthBill.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
-          <div style={{ fontSize: '11.5px', color: '#0d9488', fontWeight: 700, marginTop: '2px' }}>View &amp; finalize bills</div>
+          <div style={{ fontSize: '23px', fontWeight: 900, color: '#0f766e', marginTop: '4px' }}>&#8377;{totals.monthBill.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
+          <div style={{ fontSize: '11.5px', color: '#0d9488', fontWeight: 700, marginTop: '2px' }}>Milk + Vennapusa</div>
         </div>
 
         <div
@@ -327,11 +407,11 @@ export default function Reports({ onNavigate }) {
           title="Record or Inspect Customer Payments"
           style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #16a34a', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
             <span>Total Collected</span>
             <span style={{ color: '#16a34a' }}>Payments &rarr;</span>
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 900, color: '#15803d', marginTop: '4px' }}>&#8377;{totals.paid.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
+          <div style={{ fontSize: '23px', fontWeight: 900, color: '#15803d', marginTop: '4px' }}>&#8377;{totals.paid.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
           <div style={{ fontSize: '11.5px', color: '#16a34a', fontWeight: 700, marginTop: '2px' }}>Collection rate: {collectionRate}%</div>
         </div>
 
@@ -340,16 +420,16 @@ export default function Reports({ onNavigate }) {
           title="Filter Pending Due Accounts in Ledger Below"
           style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #fecaca', borderLeft: '4px solid #dc2626', boxShadow: '0 2px 8px rgba(220,38,38,0.05)' }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#991b1b', fontWeight: 800, textTransform: 'uppercase' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#991b1b', fontWeight: 800, textTransform: 'uppercase' }}>
             <span>Outstanding Due</span>
             <span style={{ color: '#dc2626' }}>Filter &darr;</span>
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 900, color: '#dc2626', marginTop: '4px' }}>&#8377;{totals.netDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
+          <div style={{ fontSize: '23px', fontWeight: 900, color: '#dc2626', marginTop: '4px' }}>&#8377;{totals.netDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
           <div style={{ fontSize: '11.5px', color: '#b91c1c', fontWeight: 700, marginTop: '2px' }}>{totals.dueCustomers} pending accounts</div>
         </div>
       </div>
 
-      {/* 2x2 Visual Analytics Grid */}
+      {/* Visual Analytics Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
         {trendsData.length > 0 && (() => {
           const maxMoney = Math.max(1000, ...trendsData.flatMap(d => [d.TotalRevenue, d.Collected, d.PendingDue]))
@@ -430,6 +510,7 @@ export default function Reports({ onNavigate }) {
           )
         })()}
 
+        {/* Top 5 Pending Balances */}
         <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
             <div>
@@ -462,51 +543,57 @@ export default function Reports({ onNavigate }) {
           })()}
         </div>
 
-        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Collection &amp; Route Breakdown</div>
-            <div style={{ fontSize: '11.5px', color: '#64748b' }}>Recovery ratio &amp; customer route split</div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', gap: '16px', padding: '14px 0' }}>
-            <svg width="116" height="116" viewBox="0 0 36 36">
-              <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#fee2e2" strokeWidth="3.6" />
-              <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#16a34a" strokeWidth="3.6" strokeDasharray={`${collectionRate}, 100`} />
-              <text x="18" y="19.5" textAnchor="middle" fontSize="7.5" fontWeight="900" fill="#0f172a">{collectionRate}%</text>
-              <text x="18" y="24.5" textAnchor="middle" fontSize="3.2" fontWeight="700" fill="#64748b">COLLECTED</text>
-            </svg>
-            <div style={{ display: 'grid', gap: '8px', fontSize: '12.5px', fontWeight: 700 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ width: '10px', height: '10px', borderRadius: '3px', background: '#16a34a' }} />
-                <span>Collected: &#8377;{totals.paid.toFixed(0)}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ width: '10px', height: '10px', borderRadius: '3px', background: '#dc2626' }} />
-                <span>Pending: &#8377;{totals.netDue.toFixed(0)}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ width: '10px', height: '10px', borderRadius: '3px', background: '#1565c0' }} />
-                <span>Morning Route: {routeCounts.morning}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ width: '10px', height: '10px', borderRadius: '3px', background: '#f59e0b' }} />
-                <span>Evening Route: {routeCounts.evening}</span>
-              </div>
+        {/* Vennapusa (Butter) Sales Report Card */}
+        <div style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(217,119,6,0.05)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Vennapusa Report ({monthNames[month - 1]})</div>
+              <div style={{ fontSize: '11.5px', color: '#64748b' }}>Top butter buyers &amp; monthly totals</div>
             </div>
+            <button type="button" onClick={() => focusMatrixWithFilter('VENNAPUSA')} style={{ fontSize: '11px', fontWeight: 800, color: '#b45309', background: '#fef3c7', border: 'none', padding: '4px 9px', borderRadius: '6px', cursor: 'pointer' }}>
+              Filter Table &darr;
+            </button>
           </div>
+          {topVennapusa.length === 0 ? (
+            <div style={{ padding: '28px 12px', textAlign: 'center', color: '#92400e', fontWeight: 700, background: '#fffbeb', borderRadius: '10px', fontSize: '13px' }}>
+              No Vennapusa entries recorded in {monthNames[month - 1]} {year}.
+            </div>
+          ) : (() => {
+            const maxVp = Math.max(1, topVennapusa[0].VeenaPusaTotal || topVennapusa[0].VeenaPusaQty)
+            return (
+              <div style={{ display: 'grid', gap: '10px' }}>
+                {topVennapusa.map(v => {
+                  const val = v.VeenaPusaTotal || v.VeenaPusaQty
+                  return (
+                    <div key={v.CustomerID} onClick={() => setSelectedCustomer(v.FullCust)} style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: '8px', background: '#fffbeb', border: '1px solid #fef3c7' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: 800, marginBottom: '4px' }}>
+                        <span style={{ color: '#0f172a' }}>{v.CustomerName} <span style={{ color: '#64748b', fontWeight: 600 }}>({v.CustomerCode})</span></span>
+                        <span style={{ color: '#b45309' }}>{v.VeenaPusaQty.toFixed(2)} Kg &bull; &#8377;{v.VeenaPusaTotal.toFixed(0)}</span>
+                      </div>
+                      <div style={{ width: '100%', height: '8px', background: '#fde68a', borderRadius: '99px', overflow: 'hidden' }}>
+                        <div style={{ width: `${Math.max(10, Math.round((val / maxVp) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #f59e0b 0%, #b45309 100%)', borderRadius: '99px' }} />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })()}
         </div>
       </div>
 
-      {/* Customer Ledger Matrix */}
+      {/* Customer & Vennapusa Ledger Matrix */}
       <div ref={matrixRef} style={{ background: '#fff', padding: '18px', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>Customer Ledger Matrix ({filteredRows.length})</h3>
+            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>Customer &amp; Vennapusa Ledger Matrix ({filteredRows.length})</h3>
             <span style={{ fontSize: '12px', color: '#64748b' }}>Click any customer name to drill down into daily calendar</span>
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <input type="text" placeholder="Filter name or code..." value={search} onChange={e => setSearch(e.target.value)} style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', minWidth: '180px', fontSize: '13px' }} />
             {[
               { id: 'ALL', label: 'All' },
+              { id: 'VENNAPUSA', label: 'Vennapusa' },
               { id: 'DUE', label: 'Pending Due' },
               { id: 'PAID', label: 'Settled / Adv' }
             ].map(f => (
@@ -526,6 +613,7 @@ export default function Reports({ onNavigate }) {
                   <th style={{ padding: '10px 12px' }}>Customer Name</th>
                   <th style={{ padding: '10px 12px' }}>Route</th>
                   <th style={{ padding: '10px 12px' }}>Milk (L)</th>
+                  <th style={{ padding: '10px 12px' }}>Vennapusa</th>
                   <th style={{ padding: '10px 12px' }}>Month Bill</th>
                   <th style={{ padding: '10px 12px' }}>Old Due</th>
                   <th style={{ padding: '10px 12px' }}>Paid</th>
@@ -547,6 +635,9 @@ export default function Reports({ onNavigate }) {
                       </span>
                     </td>
                     <td style={{ padding: '10px 12px', fontWeight: 700 }}>{Number(r.MilkQuantity || 0).toFixed(2)} L</td>
+                    <td style={{ padding: '10px 12px', fontWeight: 700, color: (r.VeenaPusaQty > 0 || r.VeenaPusaTotal > 0) ? '#b45309' : '#94a3b8' }}>
+                      {(r.VeenaPusaQty > 0 || r.VeenaPusaTotal > 0) ? `${r.VeenaPusaQty.toFixed(2)} Kg (\u20B9${r.VeenaPusaTotal.toFixed(0)})` : '-'}
+                    </td>
                     <td style={{ padding: '10px 12px', fontWeight: 700 }}>&#8377;{r.MonthBill.toFixed(2)}</td>
                     <td style={{ padding: '10px 12px', color: r.OldDue > 0 ? '#b45309' : '#64748b' }}>&#8377;{r.OldDue.toFixed(2)}</td>
                     <td style={{ padding: '10px 12px', color: '#15803d', fontWeight: 700 }}>&#8377;{r.PaidAmt.toFixed(2)}</td>
