@@ -1,102 +1,127 @@
+import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { API_URL, TELUGU_MONTHS } from './utils/dairyShared'
-import { useEffect, useMemo, useRef, useState } from 'react'
 import DeliveryHistory from './DeliveryHistory'
+
+const MONTHS = [
+  { value: 1, en: 'January', te: TELUGU_MONTHS[0] },
+  { value: 2, en: 'February', te: TELUGU_MONTHS[1] },
+  { value: 3, en: 'March', te: TELUGU_MONTHS[2] },
+  { value: 4, en: 'April', te: TELUGU_MONTHS[3] },
+  { value: 5, en: 'May', te: TELUGU_MONTHS[4] },
+  { value: 6, en: 'June', te: TELUGU_MONTHS[5] },
+  { value: 7, en: 'July', te: TELUGU_MONTHS[6] },
+  { value: 8, en: 'August', te: TELUGU_MONTHS[7] },
+  { value: 9, en: 'September', te: TELUGU_MONTHS[8] },
+  { value: 10, en: 'October', te: TELUGU_MONTHS[9] },
+  { value: 11, en: 'November', te: TELUGU_MONTHS[10] },
+  { value: 12, en: 'December', te: TELUGU_MONTHS[11] },
+]
+
+const DEFAULT_VENNAPUSA_RATE = 1000
+
+const formatINR = (num) => {
+  const n = Number(num) || 0
+  return `₹${Math.round(n).toLocaleString('en-IN')}`
+}
+
+const formatLitres = (num) => `${(Number(num) || 0).toFixed(2)} L`
+const formatKg = (num) => `${(Number(num) || 0).toFixed(2)} Kg`
 
 export default function Reports({ onNavigate }) {
   const now = new Date()
-  const [year, setYear] = useState(now.getFullYear())
-  const [month, setMonth] = useState(now.getMonth() + 1)
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1)
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear())
   const [routeFilter, setRouteFilter] = useState('ALL')
+  const [ledgerFilter, setLedgerFilter] = useState('ALL')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [activeDay, setActiveDay] = useState(null)
+  const [selectedCustomer, setSelectedCustomer] = useState(null)
+
   const [customers, setCustomers] = useState([])
   const [morningIds, setMorningIds] = useState(new Set())
   const [eveningIds, setEveningIds] = useState(new Set())
   const [monthlyRows, setMonthlyRows] = useState([])
-  const [trendsData, setTrendsData] = useState([])
-  const [dailySeries, setDailySeries] = useState([])
-  const [search, setSearch] = useState('')
-  const [dueFilter, setDueFilter] = useState('ALL')
-  const [selectedCustomer, setSelectedCustomer] = useState(null)
-  const [hoveredDay, setHoveredDay] = useState(null)
+  const [dailyPulse, setDailyPulse] = useState([])
   const [loading, setLoading] = useState(true)
-  const matrixRef = useRef(null)
+
+  const ledgerRef = useRef(null)
+
+  const monthObj = MONTHS.find((m) => m.value === Number(selectedMonth)) || MONTHS[11]
+  const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate()
 
   async function loadReports() {
     setLoading(true)
     try {
-      const mCount = Math.max(1, (year - 2026) * 12 + (month - 10) + 1)
-      const daysInMonth = new Date(year, month, 0).getDate()
-      const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
-
-      // Build parallel requests for every day's Morning & Evening delivery sessions
+      const monthPrefix = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`
       const dayReqs = []
       for (let d = 1; d <= daysInMonth; d++) {
         const ds = `${monthPrefix}-${String(d).padStart(2, '0')}`
         dayReqs.push(
-          fetch(`${API_URL}/delivery/session/${ds}/Morning`).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch(`${API_URL}/delivery/session/${ds}/Evening`).then(r => r.ok ? r.json() : null).catch(() => null)
+          fetch(`${API_URL}/delivery/session/${ds}/Morning`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetch(`${API_URL}/delivery/session/${ds}/Evening`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
         )
       }
 
-      const [sumRes, mRes, eRes, billRes, ovRes, trRes, ...sessionResults] = await Promise.all([
+      const [sumRes, mRes, eRes, billRes, ovRes, ...sessionResults] = await Promise.all([
         fetch(`${API_URL}/customers-summary`),
         fetch(`${API_URL}/routes/morning`),
         fetch(`${API_URL}/routes/evening`),
-        fetch(`${API_URL}/billing/monthly-summary/${year}/${month}`),
-        fetch(`${API_URL}/reports/monthly-overview/${year}/${month}`),
-        fetch(`${API_URL}/reports/trends?year=${year}&month=${month}&months=${mCount}`),
-        ...dayReqs
+        fetch(`${API_URL}/billing/monthly-summary/${selectedYear}/${selectedMonth}`),
+        fetch(`${API_URL}/reports/monthly-overview/${selectedYear}/${selectedMonth}`),
+        ...dayReqs,
       ])
 
       const custList = sumRes.ok ? await sumRes.json() : []
       setCustomers(Array.isArray(custList) ? custList : [])
       const rateMap = {}
       if (Array.isArray(custList)) {
-        custList.forEach(c => { rateMap[Number(c.CustomerID)] = Number(c.VennaPusaRate || 1000) })
+        custList.forEach((c) => {
+          rateMap[Number(c.CustomerID)] = Number(c.VennaPusaRate || DEFAULT_VENNAPUSA_RATE)
+        })
       }
 
       if (mRes.ok) {
         const mList = await mRes.json()
-        setMorningIds(new Set((Array.isArray(mList) ? mList : []).map(x => Number(x.CustomerID))))
+        setMorningIds(new Set((Array.isArray(mList) ? mList : []).map((x) => Number(x.CustomerID))))
       }
       if (eRes.ok) {
         const eList = await eRes.json()
-        setEveningIds(new Set((Array.isArray(eList) ? eList : []).map(x => Number(x.CustomerID))))
+        setEveningIds(new Set((Array.isArray(eList) ? eList : []).map((x) => Number(x.CustomerID))))
       }
 
-      // Build Daily Milk Delivery Pulse (Day 1..daysInMonth) from /delivery/session/{date}/Morning|Evening
       const pulse = []
-      const perCustMilkFromSessions = {}
-      const perCustVpQtyFromSessions = {}
+      const perCustMilk = {}
+      const perCustVpQty = {}
       for (let d = 1; d <= daysInMonth; d++) {
         const mData = sessionResults[(d - 1) * 2]
         const eData = sessionResults[(d - 1) * 2 + 1]
         let mSum = 0
         let eSum = 0
         if (Array.isArray(mData?.Deliveries)) {
-          mData.Deliveries.forEach(item => {
+          mData.Deliveries.forEach((item) => {
             if (item.DeliveryStatus === 'Delivered') {
               const q = Number(item.MilkQuantity || 0)
               mSum += q
               const cid = Number(item.CustomerID)
               if (cid) {
-                perCustMilkFromSessions[cid] = (perCustMilkFromSessions[cid] || 0) + q
+                perCustMilk[cid] = (perCustMilk[cid] || 0) + q
                 if (item.VeenaPusaDelivered) {
-                  perCustVpQtyFromSessions[cid] = (perCustVpQtyFromSessions[cid] || 0) + Number(item.VeenaPusaQuantity || 0)
+                  perCustVpQty[cid] = (perCustVpQty[cid] || 0) + Number(item.VeenaPusaQuantity || 0)
                 }
               }
             }
           })
         }
         if (Array.isArray(eData?.Deliveries)) {
-          eData.Deliveries.forEach(item => {
+          eData.Deliveries.forEach((item) => {
             if (item.DeliveryStatus === 'Delivered') {
               const q = Number(item.MilkQuantity || 0)
               eSum += q
               const cid = Number(item.CustomerID)
               if (cid) {
-                perCustMilkFromSessions[cid] = (perCustMilkFromSessions[cid] || 0) + q
+                perCustMilk[cid] = (perCustMilk[cid] || 0) + q
                 if (item.VeenaPusaDelivered) {
-                  perCustVpQtyFromSessions[cid] = (perCustVpQtyFromSessions[cid] || 0) + Number(item.VeenaPusaQuantity || 0)
+                  perCustVpQty[cid] = (perCustVpQty[cid] || 0) + Number(item.VeenaPusaQuantity || 0)
                 }
               }
             }
@@ -105,963 +130,1096 @@ export default function Reports({ onNavigate }) {
         if (mSum > 0 || eSum > 0) {
           pulse.push({
             day: d,
-            morning: Math.round(mSum * 100) / 100,
-            evening: Math.round(eSum * 100) / 100,
-            total: Math.round((mSum + eSum) * 100) / 100
+            am: Number(mSum.toFixed(1)),
+            pm: Number(eSum.toFixed(1)),
+            total: Number((mSum + eSum).toFixed(1)),
           })
         }
       }
-      setDailySeries(pulse)
+      setDailyPulse(pulse)
 
       const billJson = billRes.ok ? await billRes.json() : {}
       const ovJson = ovRes.ok ? await ovRes.json() : []
       const bRows = Array.isArray(billJson?.Rows) ? billJson.Rows : []
       const ovMap = {}
-      if (Array.isArray(ovJson)) ovJson.forEach(o => { ovMap[o.CustomerID] = o })
+      if (Array.isArray(ovJson)) ovJson.forEach((o) => { ovMap[o.CustomerID] = o })
 
       const computeVpQty = (cid, rawQty, vpTotal) => {
-        const q = Number(rawQty || 0) || Number(perCustVpQtyFromSessions[cid] || 0)
+        const q = Number(rawQty || 0) || Number(perCustVpQty[cid] || 0)
         if (q > 0) return q
-        const rate = rateMap[cid] || 1000
+        const rate = rateMap[cid] || DEFAULT_VENNAPUSA_RATE
         return vpTotal > 0 && rate > 0 ? Math.round((vpTotal / rate) * 100) / 100 : 0
       }
 
-      if (bRows.some(x => x.Bill)) {
-        setMonthlyRows(bRows.map(x => {
-          const cid = Number(x.CustomerID)
-          const ov = ovMap[x.CustomerID] || {}
-          const billQty = Number(x.Bill?.MilkQuantity || 0)
-          const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? ov.MilkLitres ?? perCustMilkFromSessions[cid] ?? 0)
-          const billPaid = Number(x.Bill?.AmountPaid || 0)
-          const ovPaid = Number(ov.AmountPaid || 0)
-          const vpTotal = Number(x.Bill?.VeenaPusaTotal ?? ov.VeenaPusaTotal ?? 0)
-          const vpQty = computeVpQty(cid, x.Bill?.VeenaPusaQuantity ?? ov.VeenaPusaQuantity, vpTotal)
-          return {
-            CustomerID: x.CustomerID,
-            CustomerCode: x.CustomerCode,
-            CustomerName: x.CustomerName,
-            MilkQuantity: billQty > 0 ? billQty : ovQty,
-            MilkTotal: Number(x.Bill?.MilkTotal || 0),
-            VeenaPusaQty: vpQty,
-            VeenaPusaTotal: vpTotal,
-            PreviousDue: Number(x.Bill?.PreviousDue ?? ov.PreviousDue ?? 0),
-            AmountPaid: billPaid > 0 ? billPaid : ovPaid,
-            BillStatus: x.Bill?.BillStatus || ov.BillStatus || '',
-            BillObj: x.Bill || null
-          }
-        }))
+      if (bRows.some((x) => x.Bill)) {
+        setMonthlyRows(
+          bRows.map((x) => {
+            const cid = Number(x.CustomerID)
+            const ov = ovMap[x.CustomerID] || {}
+            const billQty = Number(x.Bill?.MilkQuantity || 0)
+            const ovQty = Number(ov.TotalMilkQuantity ?? ov.MilkQuantity ?? ov.MilkLitres ?? perCustMilk[cid] ?? 0)
+            const billPaid = Number(x.Bill?.AmountPaid || 0)
+            const ovPaid = Number(ov.AmountPaid || 0)
+            const vpTotal = Number(x.Bill?.VeenaPusaTotal ?? ov.VeenaPusaTotal ?? 0)
+            const vpQty = computeVpQty(cid, x.Bill?.VeenaPusaQuantity ?? ov.VeenaPusaQuantity, vpTotal)
+            return {
+              CustomerID: x.CustomerID,
+              CustomerCode: x.CustomerCode,
+              CustomerName: x.CustomerName,
+              MilkQuantity: billQty > 0 ? billQty : ovQty,
+              MilkTotal: Number(x.Bill?.MilkTotal || 0),
+              VeenaPusaQty: vpQty,
+              VeenaPusaTotal: vpTotal,
+              PreviousDue: Number(x.Bill?.PreviousDue ?? ov.PreviousDue ?? 0),
+              AmountPaid: billPaid > 0 ? billPaid : ovPaid,
+              BillStatus: x.Bill?.BillStatus || ov.BillStatus || '',
+            }
+          })
+        )
       } else {
         const baseList = Array.isArray(ovJson) ? ovJson : []
-        setMonthlyRows(baseList.map(o => {
-          const cid = Number(o.CustomerID)
-          const ovQty = Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? o.MilkLitres ?? perCustMilkFromSessions[cid] ?? 0)
-          const vpTotal = Number(o.VeenaPusaTotal ?? 0)
-          const vpQty = computeVpQty(cid, o.VeenaPusaQuantity, vpTotal)
-          return {
-            ...o,
-            MilkQuantity: ovQty,
-            VeenaPusaQty: vpQty,
-            VeenaPusaTotal: vpTotal,
-            BillObj: null
-          }
-        }))
+        setMonthlyRows(
+          baseList.map((o) => {
+            const cid = Number(o.CustomerID)
+            const ovQty = Number(o.TotalMilkQuantity ?? o.MilkQuantity ?? o.MilkLitres ?? perCustMilk[cid] ?? 0)
+            const vpTotal = Number(o.VeenaPusaTotal ?? 0)
+            const vpQty = computeVpQty(cid, o.VeenaPusaQuantity, vpTotal)
+            return {
+              ...o,
+              MilkQuantity: ovQty,
+              VeenaPusaQty: vpQty,
+              VeenaPusaTotal: vpTotal,
+            }
+          })
+        )
       }
-
-      if (trRes.ok) {
-        const td = await trRes.json()
-        setTrendsData(Array.isArray(td) ? td : [])
-      }
-    } catch {} finally { setLoading(false) }
+    } catch {} finally {
+      setLoading(false)
+    }
   }
 
-  useEffect(() => { loadReports() }, [year, month])
+  useEffect(() => {
+    loadReports()
+  }, [selectedYear, selectedMonth])
 
-  function resolveShift(cid) {
-    const idNum = Number(cid)
-    const inM = morningIds.has(idNum)
-    const inE = eveningIds.has(idNum)
-    if (inM && inE) return 'BOTH'
-    if (inE) return 'EVENING'
-    return 'MORNING'
-  }
+  const isFinalized = useMemo(() => {
+    return monthlyRows.some((r) => String(r.BillStatus || '').toLowerCase() === 'finalized')
+  }, [monthlyRows])
 
   const isCurrentUnfinalizedMonth = useMemo(() => {
     const d = new Date()
-    const isCur = (year === d.getFullYear() && month === (d.getMonth() + 1))
-    if (!isCur) return false
-    return !monthlyRows.some(r => String(r.BillStatus || '').toLowerCase() === 'finalized')
-  }, [year, month, monthlyRows])
+    return selectedYear === d.getFullYear() && selectedMonth === d.getMonth() + 1 && !isFinalized
+  }, [selectedYear, selectedMonth, isFinalized])
 
-  const routeCounts = useMemo(() => {
-    const active = customers.filter(c => c.IsActive !== false)
-    let morning = 0
-    let evening = 0
-    active.forEach(c => {
-      const sh = resolveShift(c.CustomerID)
-      if (sh === 'MORNING' || sh === 'BOTH') morning += 1
-      if (sh === 'EVENING' || sh === 'BOTH') evening += 1
-    })
-    return { active: active.length, morning, evening }
-  }, [customers, morningIds, eveningIds])
-
-  const mergedRows = useMemo(() => {
+  const normalizedCustomers = useMemo(() => {
     const custMap = {}
-    customers.forEach(c => { custMap[c.CustomerID] = c })
+    customers.forEach((c) => { custMap[c.CustomerID] = c })
     const mMap = {}
-    monthlyRows.forEach(r => { mMap[r.CustomerID] = r })
-    const allIds = Array.from(new Set([...customers.map(c => c.CustomerID), ...monthlyRows.map(r => r.CustomerID)]))
+    monthlyRows.forEach((r) => { mMap[r.CustomerID] = r })
+    const allIds = Array.from(new Set([...customers.map((c) => c.CustomerID), ...monthlyRows.map((r) => r.CustomerID)]))
 
-    return allIds.map(cid => {
-      const c = custMap[cid] || {}
-      const r = mMap[cid] || {}
-      const shift = resolveShift(cid)
-      const milkQty = Number(r.MilkQuantity ?? r.TotalLitres ?? 0)
-      const vpTotal = Number(r.VeenaPusaTotal ?? 0)
-      const rate = Number(c.VennaPusaRate || 1000)
-      const rawVpQty = Number(r.VeenaPusaQty ?? r.VeenaPusaQuantity ?? 0)
-      const vpQty = rawVpQty > 0 ? rawVpQty : (vpTotal > 0 && rate > 0 ? Math.round((vpTotal / rate) * 100) / 100 : 0)
-      const monthBill = (Number(r.MilkTotal ?? 0) + vpTotal) || Number(r.CurrentMonthBill ?? 0)
-      const oldDue = Number(r.PreviousDue ?? 0)
-      const paidAmt = Number(r.AmountPaid ?? 0)
+    return allIds
+      .map((cid) => {
+        const c = custMap[cid] || {}
+        const r = mMap[cid] || {}
+        const idNum = Number(cid)
+        const inM = morningIds.has(idNum)
+        const inE = eveningIds.has(idNum)
+        const route = inM && inE ? 'AM+PM' : inE ? 'PM' : 'AM'
 
-      let netDue = 0
-      if (isCurrentUnfinalizedMonth && c.CustomerID) {
-        netDue = Number(c.TotalDue || 0) - Number(c.TotalAdvance || 0)
-      } else {
-        netDue = oldDue + monthBill - paidAmt
-      }
-      netDue = Math.round(netDue * 100) / 100
-      if (Math.abs(netDue) < 0.01) netDue = 0
+        const milkLitres = Number(r.MilkQuantity ?? r.TotalLitres ?? 0)
+        const vennapusaAmount = Number(r.VeenaPusaTotal ?? 0)
+        const rate = Number(c.VennaPusaRate || DEFAULT_VENNAPUSA_RATE)
+        const rawVpQty = Number(r.VeenaPusaQty ?? r.VeenaPusaQuantity ?? 0)
+        const vennapusaKg =
+          rawVpQty > 0 ? rawVpQty : vennapusaAmount > 0 && rate > 0 ? vennapusaAmount / rate : 0
 
-      return {
-        ...r,
-        CustomerID: cid,
-        CustomerCode: r.CustomerCode || c.CustomerCode || '',
-        CustomerName: r.CustomerName || c.CustomerName || '',
-        Shift: shift,
-        MilkQuantity: milkQty,
-        VeenaPusaQty: Math.round(vpQty * 100) / 100,
-        VeenaPusaTotal: Math.round(vpTotal * 100) / 100,
-        MonthBill: Math.round(monthBill * 100) / 100,
-        OldDue: Math.round(oldDue * 100) / 100,
-        PaidAmt: Math.round(paidAmt * 100) / 100,
-        NetDue: netDue,
-        FullCust: c.CustomerID ? c : r
-      }
-    }).sort((a, b) => String(a.CustomerCode).localeCompare(String(b.CustomerCode)))
-  }, [customers, monthlyRows, isCurrentUnfinalizedMonth, morningIds, eveningIds])
+        const monthBill = (Number(r.MilkTotal ?? 0) + vennapusaAmount) || Number(r.CurrentMonthBill ?? 0)
+        const oldDue = Number(r.PreviousDue ?? 0)
+        const paid = Number(r.AmountPaid ?? 0)
 
-  const filteredRows = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return mergedRows.filter(r => {
-      const isInactive = r.FullCust && r.FullCust.IsActive === false
-      if (isInactive && Math.abs(r.NetDue) <= 0.01 && r.MonthBill <= 0.01 && r.VeenaPusaTotal <= 0.01) return false
-      if (routeFilter === 'MORNING' && r.Shift !== 'MORNING' && r.Shift !== 'BOTH') return false
-      if (routeFilter === 'EVENING' && r.Shift !== 'EVENING' && r.Shift !== 'BOTH') return false
-      if (dueFilter === 'DUE' && r.NetDue <= 0.01) return false
-      if (dueFilter === 'PAID' && r.NetDue > 0.01) return false
-      if (dueFilter === 'VENNAPUSA' && r.VeenaPusaQty <= 0 && r.VeenaPusaTotal <= 0) return false
-      if (!q) return true
-      return String(r.CustomerName || '').toLowerCase().includes(q) || String(r.CustomerCode || '').toLowerCase().includes(q)
+        let netBalance = isCurrentUnfinalizedMonth && c.CustomerID
+          ? (Number(c.TotalDue || 0) - Number(c.TotalAdvance || 0))
+          : oldDue + monthBill - paid
+        netBalance = Math.round(netBalance * 100) / 100
+        if (Math.abs(netBalance) < 0.01) netBalance = 0
+
+        return {
+          id: cid,
+          code: r.CustomerCode || c.CustomerCode || '',
+          name: r.CustomerName || c.CustomerName || '',
+          reference: c.ReferenceName || '',
+          route,
+          isActive: c.IsActive !== false,
+          milkLitres,
+          vennapusaKg: Math.round(vennapusaKg * 100) / 100,
+          vennapusaAmount: Math.round(vennapusaAmount * 100) / 100,
+          monthBill: Math.round(monthBill * 100) / 100,
+          oldDue: Math.round(oldDue * 100) / 100,
+          paid: Math.round(paid * 100) / 100,
+          netBalance,
+          fullCust: c.CustomerID ? c : r,
+        }
+      })
+      .filter((c) => c.isActive || Math.abs(c.netBalance) > 0.01 || c.monthBill > 0.01 || c.vennapusaAmount > 0.01)
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)))
+  }, [customers, monthlyRows, morningIds, eveningIds, isCurrentUnfinalizedMonth])
+
+  const routeFilteredCustomers = useMemo(() => {
+    if (routeFilter === 'ALL') return normalizedCustomers
+    return normalizedCustomers.filter((c) => {
+      if (routeFilter === 'AM') return c.route === 'AM' || c.route === 'AM+PM'
+      if (routeFilter === 'PM') return c.route === 'PM' || c.route === 'AM+PM'
+      return true
     })
-  }, [mergedRows, search, dueFilter, routeFilter])
+  }, [normalizedCustomers, routeFilter])
 
-  const totals = useMemo(() => {
-    const base = filteredRows.reduce((acc, r) => {
-      acc.litres += Number(r.MilkQuantity || 0)
-      acc.vpQty += Number(r.VeenaPusaQty || 0)
-      acc.vpTotal += Number(r.VeenaPusaTotal || 0)
-      if (r.VeenaPusaQty > 0 || r.VeenaPusaTotal > 0) acc.vpCustomers += 1
-      acc.monthBill += r.MonthBill
-      acc.oldDue += r.OldDue
-      acc.paid += r.PaidAmt
-      if (r.NetDue > 0.01) {
-        acc.netDue += r.NetDue
-        acc.dueCustomers += 1
-      }
-      return acc
-    }, { litres: 0, vpQty: 0, vpTotal: 0, vpCustomers: 0, monthBill: 0, oldDue: 0, paid: 0, netDue: 0, dueCustomers: 0 })
+  const kpis = useMemo(() => {
+    const activeList = routeFilteredCustomers.filter((c) => c.isActive)
+    const activeCount = activeList.length
+    const amCount = activeList.filter((c) => c.route === 'AM' || c.route === 'AM+PM').length
+    const pmCount = activeList.filter((c) => c.route === 'PM' || c.route === 'AM+PM').length
 
-    if (routeFilter === 'ALL' && trendsData.length > 0) {
-      const latest = trendsData[trendsData.length - 1]
-      if (base.litres <= 0 && Number(latest?.MilkLitres || 0) > 0) base.litres = Number(latest.MilkLitres)
-      if (base.paid <= 0 && Number(latest?.Collected || 0) > 0) base.paid = Number(latest.Collected)
+    const totalMilk = routeFilteredCustomers.reduce((s, c) => s + c.milkLitres, 0)
+    const totalVennapusaKg = routeFilteredCustomers.reduce((s, c) => s + c.vennapusaKg, 0)
+    const totalVennapusaRev = routeFilteredCustomers.reduce((s, c) => s + c.vennapusaAmount, 0)
+    const vennapusaBuyers = routeFilteredCustomers.filter((c) => c.vennapusaKg > 0 || c.vennapusaAmount > 0).length
+
+    const totalBilled = routeFilteredCustomers.reduce((s, c) => s + c.monthBill, 0)
+    const totalCollected = routeFilteredCustomers.reduce((s, c) => s + c.paid, 0)
+    const dueAccounts = routeFilteredCustomers.filter((c) => c.netBalance > 0.01)
+    const totalOutstanding = dueAccounts.reduce((s, c) => s + c.netBalance, 0)
+
+    const collectible = totalCollected + totalOutstanding
+    const collectionRate = collectible > 0 ? Math.min(100, Math.round((totalCollected / collectible) * 100)) : 100
+
+    return {
+      activeCount,
+      amCount,
+      pmCount,
+      totalMilk,
+      totalVennapusaKg,
+      totalVennapusaRev,
+      vennapusaBuyers,
+      totalBilled,
+      totalCollected,
+      collectionRate,
+      totalOutstanding,
+      dueCount: dueAccounts.length,
     }
-    return base
-  }, [filteredRows, trendsData, routeFilter])
+  }, [routeFilteredCustomers])
 
-  const topDebtors = useMemo(() => {
-    return [...filteredRows]
-      .filter(r => r.NetDue > 0.01)
-      .sort((a, b) => b.NetDue - a.NetDue)
+  const topPending = useMemo(() => {
+    return [...routeFilteredCustomers]
+      .filter((c) => c.netBalance > 0.01)
+      .sort((a, b) => b.netBalance - a.netBalance)
       .slice(0, 5)
-  }, [filteredRows])
+  }, [routeFilteredCustomers])
 
   const topVennapusa = useMemo(() => {
-    return [...filteredRows]
-      .filter(r => r.VeenaPusaQty > 0 || r.VeenaPusaTotal > 0)
-      .sort((a, b) => (b.VeenaPusaTotal || b.VeenaPusaQty) - (a.VeenaPusaTotal || a.VeenaPusaQty))
+    return [...routeFilteredCustomers]
+      .filter((c) => c.vennapusaKg > 0 || c.vennapusaAmount > 0)
+      .sort((a, b) => b.vennapusaAmount - a.vennapusaAmount)
       .slice(0, 5)
-  }, [filteredRows])
+  }, [routeFilteredCustomers])
 
-  const collectionRate = useMemo(() => {
-    const collectible = totals.paid + totals.netDue
-    if (collectible <= 0) return 100
-    return Math.min(100, Math.max(0, Math.round((totals.paid / collectible) * 100)))
-  }, [totals])
+  const inspectedDay = useMemo(() => {
+    if (!dailyPulse.length) return null
+    if (activeDay != null) return dailyPulse.find((d) => d.day === activeDay) || dailyPulse[dailyPulse.length - 1]
+    return dailyPulse[dailyPulse.length - 1]
+  }, [activeDay, dailyPulse])
 
-  function focusMatrixWithFilter(filterType) {
-    setDueFilter(filterType)
-    if (matrixRef.current) {
-      matrixRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
+  const ledgerCounts = useMemo(() => {
+    const all = routeFilteredCustomers.length
+    const vennapusa = routeFilteredCustomers.filter((c) => c.vennapusaKg > 0 || c.vennapusaAmount > 0).length
+    const due = routeFilteredCustomers.filter((c) => c.netBalance > 0.01).length
+    const settled = routeFilteredCustomers.filter((c) => c.netBalance <= 0.01).length
+    return { all, vennapusa, due, settled }
+  }, [routeFilteredCustomers])
+
+  const filteredLedger = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return routeFilteredCustomers.filter((c) => {
+      if (ledgerFilter === 'VENNAPUSA' && c.vennapusaKg <= 0 && c.vennapusaAmount <= 0) return false
+      if (ledgerFilter === 'DUE' && c.netBalance <= 0.01) return false
+      if (ledgerFilter === 'SETTLED' && c.netBalance > 0.01) return false
+      if (q) {
+        const hay = `${c.code} ${c.name} ${c.reference || ''}`.toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }, [routeFilteredCustomers, ledgerFilter, searchQuery])
+
+  const maxMilkInLedger = useMemo(
+    () => Math.max(1, ...filteredLedger.map((c) => c.milkLitres)),
+    [filteredLedger]
+  )
+
+  const ledgerTotals = useMemo(() => {
+    return filteredLedger.reduce(
+      (acc, c) => {
+        acc.milk += c.milkLitres
+        acc.vennapusaKg += c.vennapusaKg
+        acc.vennapusaAmt += c.vennapusaAmount
+        acc.monthBill += c.monthBill
+        acc.oldDue += c.oldDue
+        acc.paid += c.paid
+        acc.netDue += c.netBalance > 0.01 ? c.netBalance : 0
+        return acc
+      },
+      { milk: 0, vennapusaKg: 0, vennapusaAmt: 0, monthBill: 0, oldDue: 0, paid: 0, netDue: 0 }
+    )
+  }, [filteredLedger])
+
+  const scrollToLedgerWithFilter = (filterType) => {
+    setLedgerFilter(filterType)
+    ledgerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  function downloadCsv() {
-    const lines = ['Code,Customer Name,Route,Milk Litres,Vennapusa Kg,Vennapusa Amount,Month Bill,Old Due,Paid,Net Balance']
-    filteredRows.forEach(r => lines.push([
-      r.CustomerCode,
-      `"${String(r.CustomerName || '').replace(/"/g, '""')}"`,
-      r.Shift,
-      Number(r.MilkQuantity || 0).toFixed(2),
-      r.VeenaPusaQty.toFixed(2),
-      r.VeenaPusaTotal.toFixed(2),
-      r.MonthBill.toFixed(2),
-      r.OldDue.toFixed(2),
-      r.PaidAmt.toFixed(2),
-      r.NetDue.toFixed(2)
-    ].join(',')))
+  const handleExportCSV = () => {
+    const headers = [
+      'Code',
+      'Customer',
+      'Reference',
+      'Route',
+      'Milk (L)',
+      'Vennapusa (Kg)',
+      'Vennapusa (INR)',
+      'Month Bill (INR)',
+      'Old Due (INR)',
+      'Paid (INR)',
+      'Net Balance (INR)',
+      'Status',
+    ]
+    const rows = filteredLedger.map((c) => [
+      c.code,
+      `"${String(c.name).replace(/"/g, '""')}"`,
+      `"${String(c.reference || '').replace(/"/g, '""')}"`,
+      c.route,
+      c.milkLitres.toFixed(2),
+      c.vennapusaKg.toFixed(2),
+      c.vennapusaAmount,
+      c.monthBill,
+      c.oldDue,
+      c.paid,
+      c.netBalance,
+      c.netBalance > 0.01 ? 'DUE' : c.netBalance < -0.01 ? 'ADV' : 'SETTLED',
+    ])
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }))
-    a.download = `Milk_Vennapusa_Report_${year}_${String(month).padStart(2, '0')}.csv`
+    a.href = url
+    a.download = `Milk_Vennapusa_Executive_${monthObj.en}_${selectedYear}.csv`
     a.click()
+    URL.revokeObjectURL(url)
   }
 
-  const fmtShort = v => v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : `${Math.round(v)}`
-  const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  // Donut Chart Geometry
+  const donutTotal = Math.max(1, kpis.totalBilled + kpis.totalCollected + kpis.totalOutstanding)
+  const billedPct = Math.round((kpis.totalBilled / donutTotal) * 100)
+  const collectedPct = Math.round((kpis.totalCollected / donutTotal) * 100)
+  const duePct = Math.max(0, 100 - billedPct - collectedPct)
+
+  const radius = 44
+  const circumference = 2 * Math.PI * radius
+  const seg1 = (billedPct / 100) * circumference
+  const seg2 = (collectedPct / 100) * circumference
+  const seg3 = (duePct / 100) * circumference
+
+  // 3-Line SVG Chart Geometry
+  const chartW = 980
+  const chartH = 220
+  const padL = 36
+  const padR = 20
+  const padT = 26
+  const padB = 28
+  const maxDailyVal = Math.max(5, ...dailyPulse.map((d) => d.total)) * 1.15
+
+  const getX = (index) =>
+    padL + (dailyPulse.length === 1 ? (chartW - padL - padR) / 2 : (index / Math.max(1, dailyPulse.length - 1)) * (chartW - padL - padR))
+  const getY = (val) => chartH - padB - (val / maxDailyVal) * (chartH - padT - padB)
+
+  const buildPath = (key) =>
+    dailyPulse.map((d, i) => `${i === 0 ? 'M' : 'L'} ${getX(i)} ${getY(d[key])}`).join(' ')
 
   return (
-    <div style={{ display: 'grid', gap: '16px' }}>
-      {/* Executive Header + Slicers */}
-      <div style={{
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #0b4a8c 100%)',
-        color: '#fff',
-        padding: '16px 20px',
-        borderRadius: '14px',
-        borderBottom: '3px solid #f2c811',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '12px',
-        boxShadow: '0 8px 24px rgba(15, 23, 42, 0.16)'
-      }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ color: '#93c5fd', fontSize: '12px', fontWeight: 800, letterSpacing: '0.3px' }}>
-              {monthNames[month - 1]} {year} ({TELUGU_MONTHS[month - 1]})
-            </span>
-            <span style={{
-              fontSize: '10.5px',
-              fontWeight: 900,
-              padding: '2px 8px',
-              borderRadius: '999px',
-              letterSpacing: '0.4px',
-              background: isCurrentUnfinalizedMonth ? 'rgba(245, 158, 11, 0.22)' : 'rgba(22, 163, 74, 0.25)',
-              color: isCurrentUnfinalizedMonth ? '#fcd34d' : '#86efac',
-              border: `1px solid ${isCurrentUnfinalizedMonth ? 'rgba(251, 191, 36, 0.5)' : 'rgba(74, 222, 128, 0.5)'}`
-            }}>
-              {isCurrentUnfinalizedMonth ? 'DRAFT BILL' : 'FINALIZED'}
-            </span>
-          </div>
-          <h2 style={{ margin: '3px 0 0', fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
-            Milk &amp; Vennapusa Executive Dashboard
-          </h2>
-        </div>
-
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{ display: 'flex', background: 'rgba(255,255,255,0.1)', borderRadius: '8px', padding: '3px' }}>
-            {['ALL', 'MORNING', 'EVENING'].map(rt => (
-              <button
-                key={rt}
-                type="button"
-                onClick={() => setRouteFilter(rt)}
-                style={{
-                  padding: '6px 10px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  fontSize: '11.5px',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  background: routeFilter === rt ? '#f2c811' : 'transparent',
-                  color: routeFilter === rt ? '#0f172a' : '#e2e8f0'
-                }}
-              >
-                {rt === 'ALL' ? 'All Routes' : rt === 'MORNING' ? 'Morning' : 'Evening'}
-              </button>
-            ))}
-          </div>
-          <select value={month} onChange={e => setMonth(Number(e.target.value))} style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #334155', background: '#1e293b', color: '#fff', fontWeight: 700, fontSize: '12.5px' }}>
-            {monthNames.map((m, idx) => <option key={m} value={idx + 1}>{m}</option>)}
-          </select>
-          <select value={year} onChange={e => setYear(Number(e.target.value))} style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #334155', background: '#1e293b', color: '#fff', fontWeight: 700, fontSize: '12.5px' }}>
-            {[2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
-          </select>
-          {onNavigate && (
-            <button type="button" onClick={() => onNavigate('dailyDelivery')} style={{ padding: '7px 13px', borderRadius: '8px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>
-              + Daily Entry
-            </button>
-          )}
-          <button type="button" onClick={downloadCsv} style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #475569', background: '#0f172a', color: '#f8fafc', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}>
-            Export CSV
-          </button>
-        </div>
-      </div>
-
-      {/* 6 Actionable KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '12px' }}>
-        <div
-          onClick={() => onNavigate && onNavigate('customers')}
-          title="Manage Customer Master & Rates"
-          style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #1565c0', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
+    <div className="min-h-screen bg-slate-100 text-slate-800 pb-14 font-sans">
+      <div className="max-w-7xl mx-auto px-2 sm:px-4 pt-2 space-y-4">
+        {/* 1. EXECUTIVE HEADER & GLOBAL SLICERS */}
+        <header
+          className="rounded-xl shadow-md px-5 py-4 text-white border-b-4"
+          style={{
+            background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)',
+            borderBottomColor: '#f2c811',
+          }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
-            <span>Active Customers</span>
-            <span style={{ color: '#1565c0' }}>Manage &rarr;</span>
-          </div>
-          <div style={{ fontSize: '23px', fontWeight: 900, color: '#0f172a', marginTop: '4px' }}>{routeCounts.active}</div>
-          <div style={{ fontSize: '11.5px', color: '#1565c0', fontWeight: 700, marginTop: '2px' }}>AM: {routeCounts.morning} &bull; PM: {routeCounts.evening}</div>
-        </div>
-
-        <div
-          onClick={() => onNavigate && onNavigate('dailyDelivery')}
-          title="Enter Today's Morning & Evening Milk"
-          style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0284c7', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
-            <span>Milk Volume</span>
-            <span style={{ color: '#0284c7' }}>Enter &rarr;</span>
-          </div>
-          <div style={{ fontSize: '23px', fontWeight: 900, color: '#0369a1', marginTop: '4px' }}>{totals.litres.toFixed(1)} L</div>
-          <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>{filteredRows.length} {routeFilter === 'ALL' ? 'total' : routeFilter.toLowerCase()} accounts</div>
-        </div>
-
-        <div
-          onClick={() => onNavigate && onNavigate('payments')}
-          title="Open Vennapusa Sales & Entries"
-          style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #fde68a', borderLeft: '4px solid #d97706', boxShadow: '0 2px 8px rgba(217,119,6,0.06)' }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#92400e', fontWeight: 800, textTransform: 'uppercase' }}>
-            <span>Vennapusa</span>
-            <span style={{ color: '#d97706' }}>Entry &rarr;</span>
-          </div>
-          <div style={{ fontSize: '23px', fontWeight: 900, color: '#b45309', marginTop: '4px' }}>{totals.vpQty.toFixed(2)} Kg</div>
-          <div style={{ fontSize: '11.5px', color: '#d97706', fontWeight: 700, marginTop: '2px' }}>&#8377;{totals.vpTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({totals.vpCustomers} buyers)</div>
-        </div>
-
-        <div
-          onClick={() => onNavigate && onNavigate('monthlyBills')}
-          title="Generate & Print Monthly Bills"
-          style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0d9488', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
-            <span>{monthNames[month - 1]} Billed</span>
-            <span style={{ color: '#0d9488' }}>Bills &rarr;</span>
-          </div>
-          <div style={{ fontSize: '23px', fontWeight: 900, color: '#0f766e', marginTop: '4px' }}>&#8377;{totals.monthBill.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', flexWrap: 'wrap' }}>
-            <span style={{
-              fontSize: '10px',
-              fontWeight: 900,
-              padding: '1px 6px',
-              borderRadius: '5px',
-              background: isCurrentUnfinalizedMonth ? '#fef3c7' : '#dcfce7',
-              color: isCurrentUnfinalizedMonth ? '#b45309' : '#15803d',
-              border: `1px solid ${isCurrentUnfinalizedMonth ? '#fde68a' : '#bbf7d0'}`
-            }}>
-              {isCurrentUnfinalizedMonth ? 'DRAFT' : 'FINALIZED'}
-            </span>
-            <span style={{ fontSize: '11px', color: '#0d9488', fontWeight: 700 }}>Milk + Vennapusa</span>
-          </div>
-        </div>
-
-        <div
-          onClick={() => onNavigate && onNavigate('payments')}
-          title="Record or Inspect Customer Payments"
-          style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #16a34a', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
-            <span>Total Collected</span>
-            <span style={{ color: '#16a34a' }}>Payments &rarr;</span>
-          </div>
-          <div style={{ fontSize: '23px', fontWeight: 900, color: '#15803d', marginTop: '4px' }}>&#8377;{totals.paid.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
-          <div style={{ fontSize: '11.5px', color: '#16a34a', fontWeight: 700, marginTop: '2px' }}>Collection rate: {collectionRate}%</div>
-        </div>
-
-        <div
-          onClick={() => focusMatrixWithFilter('DUE')}
-          title="Filter Pending Due Accounts in Ledger Below"
-          style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #fecaca', borderLeft: '4px solid #dc2626', boxShadow: '0 2px 8px rgba(220,38,38,0.05)' }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#991b1b', fontWeight: 800, textTransform: 'uppercase' }}>
-            <span>Outstanding Due</span>
-            <span style={{ color: '#dc2626' }}>Filter &darr;</span>
-          </div>
-          <div style={{ fontSize: '23px', fontWeight: 900, color: '#dc2626', marginTop: '4px' }}>&#8377;{totals.netDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
-          <div style={{ fontSize: '11.5px', color: '#b91c1c', fontWeight: 700, marginTop: '2px' }}>{totals.dueCustomers} pending accounts</div>
-        </div>
-      </div>
-
-      {/* 2x2 Visual Analytics Grid: (4) Revenue vs Collected vs Due, (1) Daily Milk Delivery Pulse, Top 5 Pending Balances, Vennapusa Report */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
-        {/* 4. Current Month Revenue vs Collected vs Due - Pie Chart */}
-        {(() => {
-          const revVal = Math.max(0, Number(totals.monthBill || 0))
-          const paidVal = Math.max(0, Number(totals.paid || 0))
-          const dueVal = Math.max(0, Number(totals.netDue || 0))
-          const sumAll = Math.max(1, revVal + paidVal + dueVal)
-          const pRev = (revVal / sumAll) * 100
-          const pPaid = (paidVal / sumAll) * 100
-          const pDue = (dueVal / sumAll) * 100
-          const deg1 = (pRev / 100) * 360
-          const deg2 = deg1 + (pPaid / 100) * 360
-          const pieBg = (revVal + paidVal + dueVal) > 0
-            ? `conic-gradient(#1565c0 0deg ${deg1.toFixed(1)}deg, #16a34a ${deg1.toFixed(1)}deg ${deg2.toFixed(1)}deg, #dc2626 ${deg2.toFixed(1)}deg 360deg)`
-            : '#e2e8f0'
-          const items = [
-            { label: 'Revenue (Billed)', val: revVal, pct: Math.round(pRev), color: '#1565c0', bg: '#eff6ff' },
-            { label: 'Collected (Paid)', val: paidVal, pct: Math.round(pPaid), color: '#16a34a', bg: '#f0fdf4' },
-            { label: 'Pending Due', val: dueVal, pct: Math.round(pDue), color: '#dc2626', bg: '#fef2f2' }
-          ]
-          return (
-            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Revenue vs Collected vs Due ({monthNames[month - 1]})</div>
-                  <div style={{ fontSize: '11.5px', color: '#64748b' }}>Current month breakdown with exact values</div>
-                </div>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#1565c0', background: '#eff6ff', padding: '3px 8px', borderRadius: '6px' }}>{monthNames[month - 1]} {year}</span>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', gap: '16px', flexWrap: 'wrap', padding: '8px 4px' }}>
-                <div style={{ position: 'relative', width: '154px', height: '154px', borderRadius: '50%', background: pieBg, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(15,23,42,0.08)', flexShrink: 0 }}>
-                  <div style={{ width: '92px', height: '92px', borderRadius: '50%', background: '#ffffff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '4px' }}>
-                    <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>{monthNames[month - 1]}</span>
-                    <span style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a', marginTop: '1px' }}>&#8377;{revVal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
-                    <span style={{ fontSize: '9.5px', fontWeight: 700, color: '#16a34a' }}>{collectionRate}% Paid</span>
-                  </div>
-                </div>
-
-                <div style={{ flex: 1, minWidth: '165px', display: 'grid', gap: '8px' }}>
-                  {items.map(it => (
-                    <div key={it.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px', borderRadius: '8px', background: it.bg, borderLeft: `4px solid ${it.color}` }}>
-                      <div>
-                        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#1e293b' }}>{it.label}</div>
-                        <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#64748b' }}>{it.pct}% share</div>
-                      </div>
-                      <div style={{ fontSize: '13.5px', fontWeight: 900, color: it.color }}>
-                        &#8377;{it.val.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )
-        })()}
-
-        {/* Top 5 Pending Balances */}
-        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Top 5 Pending Balances</div>
-              <div style={{ fontSize: '11.5px', color: '#64748b' }}>Click any customer bar to inspect ledger</div>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-sky-200">
+                <span>
+                  {monthObj.en} {selectedYear} ({monthObj.te})
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase ${
+                    isFinalized
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                      : 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
+                  }`}
+                >
+                  {isFinalized ? 'FINALIZED' : 'DRAFT BILL'}
+                </span>
+              </div>
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight mt-0.5">
+                Milk &amp; Vennapusa Executive Dashboard
+              </h1>
             </div>
-            <span style={{ fontSize: '11px', fontWeight: 800, color: '#dc2626', background: '#fef2f2', padding: '3px 8px', borderRadius: '6px' }}>Action Required</span>
-          </div>
-          {topDebtors.length === 0 ? (
-            <div style={{ padding: '28px 12px', textAlign: 'center', color: '#15803d', fontWeight: 800, background: '#f0fdf4', borderRadius: '10px' }}>
-              All accounts settled for this selection!
-            </div>
-          ) : (() => {
-            const maxD = Math.max(100, topDebtors[0].NetDue)
-            return (
-              <div style={{ display: 'grid', gap: '10px' }}>
-                {topDebtors.map(d => (
-                  <div key={d.CustomerID} onClick={() => setSelectedCustomer(d.FullCust)} style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: '8px', background: '#f8fafc', border: '1px solid #f1f5f9' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: 800, marginBottom: '4px' }}>
-                      <span style={{ color: '#0f172a' }}>{d.CustomerName} <span style={{ color: '#64748b', fontWeight: 600 }}>({d.CustomerCode})</span></span>
-                      <span style={{ color: '#dc2626' }}>&#8377;{d.NetDue.toFixed(0)}</span>
-                    </div>
-                    <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '99px', overflow: 'hidden' }}>
-                      <div style={{ width: `${Math.max(8, Math.round((d.NetDue / maxD) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #f59e0b 0%, #dc2626 100%)', borderRadius: '99px' }} />
-                    </div>
-                  </div>
+
+            {/* Slicers & Quick Actions */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg bg-slate-900/60 p-1 border border-white/10">
+                {[
+                  { id: 'ALL', label: 'All Routes' },
+                  { id: 'AM', label: 'Morning' },
+                  { id: 'PM', label: 'Evening' },
+                ].map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => setRouteFilter(r.id)}
+                    className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
+                      routeFilter === r.id
+                        ? 'bg-[#f2c811] text-slate-950 shadow-sm'
+                        : 'text-slate-200 hover:text-white'
+                    }`}
+                  >
+                    {r.label}
+                  </button>
                 ))}
               </div>
-            )
-          })()}
-        </div>
 
-        {/* Vennapusa Report */}
-        <div style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(217,119,6,0.05)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <div>
-              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Vennapusa Report ({monthNames[month - 1]})</div>
-              <div style={{ fontSize: '11.5px', color: '#64748b' }}>Top butter buyers &amp; monthly totals</div>
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                className="bg-slate-900/70 border border-white/15 text-white text-xs font-medium rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#f2c811]"
+              >
+                {MONTHS.map((m) => (
+                  <option key={m.value} value={m.value} className="text-slate-900">
+                    {m.en} ({m.te})
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(Number(e.target.value))}
+                className="bg-slate-900/70 border border-white/15 text-white text-xs font-medium rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#f2c811]"
+              >
+                {[2026, 2027].map((yr) => (
+                  <option key={yr} value={yr} className="text-slate-900">
+                    {yr}
+                  </option>
+                ))}
+              </select>
+
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('dailyDelivery')}
+                  className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-white text-xs font-semibold shadow-sm transition"
+                >
+                  + Daily Entry
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleExportCSV}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 text-white text-xs font-semibold transition"
+              >
+                Export CSV
+              </button>
             </div>
-            <button type="button" onClick={() => focusMatrixWithFilter('VENNAPUSA')} style={{ fontSize: '11px', fontWeight: 800, color: '#b45309', background: '#fef3c7', border: 'none', padding: '4px 9px', borderRadius: '6px', cursor: 'pointer' }}>
-              Filter Table &darr;
-            </button>
           </div>
-          {topVennapusa.length === 0 ? (
-            <div style={{ padding: '28px 12px', textAlign: 'center', color: '#92400e', fontWeight: 700, background: '#fffbeb', borderRadius: '10px', fontSize: '13px' }}>
-              No Vennapusa entries recorded in {monthNames[month - 1]} {year}.
+        </header>
+
+        {/* 2. TOP KPI SUMMARY CARDS (6 Actionable Cards) */}
+        <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          <button
+            type="button"
+            onClick={() => onNavigate && onNavigate('customers')}
+            className="text-left bg-white rounded-xl p-3.5 shadow-sm border border-slate-200/80 hover:border-sky-400 hover:shadow transition group"
+          >
+            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <span>Active Customers</span>
+              <span className="text-sky-600 group-hover:underline">Manage →</span>
             </div>
-          ) : (() => {
-            const maxVp = Math.max(1, topVennapusa[0].VeenaPusaTotal || topVennapusa[0].VeenaPusaQty)
-            return (
-              <div style={{ display: 'grid', gap: '10px' }}>
-                {topVennapusa.map(v => {
-                  const val = v.VeenaPusaTotal || v.VeenaPusaQty
-                  return (
-                    <div key={v.CustomerID} onClick={() => setSelectedCustomer(v.FullCust)} style={{ cursor: 'pointer', padding: '6px 8px', borderRadius: '8px', background: '#fffbeb', border: '1px solid #fef3c7' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: 800, marginBottom: '4px' }}>
-                        <span style={{ color: '#0f172a' }}>{v.CustomerName} <span style={{ color: '#64748b', fontWeight: 600 }}>({v.CustomerCode})</span></span>
-                        <span style={{ color: '#b45309' }}>{v.VeenaPusaQty.toFixed(2)} Kg &bull; &#8377;{v.VeenaPusaTotal.toFixed(0)}</span>
-                      </div>
-                      <div style={{ width: '100%', height: '8px', background: '#fde68a', borderRadius: '99px', overflow: 'hidden' }}>
-                        <div style={{ width: `${Math.max(10, Math.round((val / maxVp) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #f59e0b 0%, #b45309 100%)', borderRadius: '99px' }} />
-                      </div>
-                    </div>
-                  )
-                })}
+            <div className="text-2xl font-extrabold text-slate-900 mt-1">{kpis.activeCount}</div>
+            <div className="text-[11px] font-medium text-sky-700 mt-0.5">
+              AM: {kpis.amCount} • PM: {kpis.pmCount}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate && onNavigate('dailyDelivery')}
+            className="text-left bg-white rounded-xl p-3.5 shadow-sm border border-slate-200/80 hover:border-teal-400 hover:shadow transition group"
+          >
+            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <span>Milk Volume</span>
+              <span className="text-teal-600 group-hover:underline">Entry →</span>
+            </div>
+            <div className="text-2xl font-extrabold text-sky-700 mt-1">
+              {kpis.totalMilk.toFixed(1)} L
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">{routeFilteredCustomers.length} total accounts</div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate && onNavigate('payments')}
+            className="text-left bg-white rounded-xl p-3.5 shadow-sm border border-slate-200/80 hover:border-amber-400 hover:shadow transition group"
+          >
+            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <span>Vennapusa</span>
+              <span className="text-amber-600 group-hover:underline">Add-ons →</span>
+            </div>
+            <div className="text-2xl font-extrabold text-amber-600 mt-1">
+              {formatKg(kpis.totalVennapusaKg)}
+            </div>
+            <div className="text-[11px] font-medium text-amber-700 mt-0.5">
+              {formatINR(kpis.totalVennapusaRev)} ({kpis.vennapusaBuyers} Buyers)
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate && onNavigate('monthlyBills')}
+            className="text-left bg-white rounded-xl p-3.5 shadow-sm border border-slate-200/80 hover:border-indigo-400 hover:shadow transition group"
+          >
+            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <span>{monthObj.en} Billed</span>
+              <span className="text-indigo-600 group-hover:underline">Bills →</span>
+            </div>
+            <div className="text-2xl font-extrabold text-slate-900 mt-1">
+              {formatINR(kpis.totalBilled)}
+            </div>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span
+                className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                  isFinalized ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                }`}
+              >
+                {isFinalized ? 'FINALIZED' : 'DRAFT'}
+              </span>
+              <span className="text-[11px] text-slate-500 truncate">Milk + Vennapusa</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate && onNavigate('payments')}
+            className="text-left bg-white rounded-xl p-3.5 shadow-sm border border-slate-200/80 hover:border-emerald-400 hover:shadow transition group"
+          >
+            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <span>Total Collected</span>
+              <span className="text-emerald-600 group-hover:underline">Payments →</span>
+            </div>
+            <div className="text-2xl font-extrabold text-emerald-600 mt-1">
+              {formatINR(kpis.totalCollected)}
+            </div>
+            <div className="text-[11px] font-medium text-emerald-700 mt-0.5">
+              Collection rate: {kpis.collectionRate}%
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => scrollToLedgerWithFilter('DUE')}
+            className="text-left bg-white rounded-xl p-3.5 shadow-sm border border-slate-200/80 hover:border-rose-400 hover:shadow transition group"
+          >
+            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <span>Outstanding Due</span>
+              <span className="text-rose-600 group-hover:underline">Filter ↓</span>
+            </div>
+            <div className="text-2xl font-extrabold text-rose-600 mt-1">
+              {formatINR(kpis.totalOutstanding)}
+            </div>
+            <div className="text-[11px] font-medium text-rose-600 mt-0.5">
+              {kpis.dueCount} pending accounts
+            </div>
+          </button>
+        </section>
+
+        {/* 3. VISUAL ANALYTICS SECTION */}
+        <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Card 1: Revenue vs Collected vs Due (Donut) */}
+          <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Revenue vs Collected vs Due ({monthObj.en})
+                </h2>
+                <p className="text-[11px] text-slate-500">Current month breakdown with exact values</p>
               </div>
-            )
-          })()}
-        </div>
-      </div>
-
-        {/* 1. Daily Milk Delivery Pulse - Full-Width Crisp 3-Line Chart (Morning, Evening, Total Litres) */}
-        <div style={{ gridColumn: '1 / -1', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '18px 20px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
-            <div>
-              <div style={{ fontSize: '15.5px', fontWeight: 900, color: '#0f172a' }}>Daily Milk Delivery Pulse ({monthNames[month - 1]} {year})</div>
-              <div style={{ fontSize: '12px', color: '#64748b' }}>Hover or tap any date to inspect exact Morning, Evening &amp; Total Litres</div>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-sky-50 text-sky-700">
+                {monthObj.en} {selectedYear}
+              </span>
             </div>
 
-            {(() => {
-              const activePt = hoveredDay || (dailySeries.length > 0 ? dailySeries[dailySeries.length - 1] : null)
-              return (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  {activePt && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#f1f5f9', padding: '6px 12px', borderRadius: '9px', border: '1px solid #cbd5e1', fontSize: '12.5px', fontWeight: 800 }}>
-                      <span style={{ color: '#0f172a' }}>Day {activePt.day}:</span>
-                      <span style={{ color: '#0f766e' }}>Total {activePt.total.toFixed(1)} L</span>
-                      <span style={{ color: '#cbd5e1' }}>|</span>
-                      <span style={{ color: '#0284c7' }}>Morning {activePt.morning.toFixed(1)} L</span>
-                      <span style={{ color: '#cbd5e1' }}>|</span>
-                      <span style={{ color: '#d97706' }}>Evening {activePt.evening.toFixed(1)} L</span>
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', gap: '12px', fontSize: '12px', fontWeight: 800 }}>
-                    <span style={{ color: '#0f766e' }}>&#9679; Total</span>
-                    <span style={{ color: '#0284c7' }}>&#9679; Morning</span>
-                    <span style={{ color: '#d97706' }}>&#9679; Evening</span>
+            <div className="flex items-center gap-4">
+              <div className="relative w-32 h-32 shrink-0">
+                <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
+                  <circle cx="60" cy="60" r={radius} fill="none" stroke="#e2e8f0" strokeWidth="14" />
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r={radius}
+                    fill="none"
+                    stroke="#0284c7"
+                    strokeWidth="14"
+                    strokeDasharray={`${seg1} ${circumference}`}
+                    strokeDashoffset={0}
+                  />
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r={radius}
+                    fill="none"
+                    stroke="#10b981"
+                    strokeWidth="14"
+                    strokeDasharray={`${seg2} ${circumference}`}
+                    strokeDashoffset={-seg1}
+                  />
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r={radius}
+                    fill="none"
+                    stroke="#ef4444"
+                    strokeWidth="14"
+                    strokeDasharray={`${seg3} ${circumference}`}
+                    strokeDashoffset={-(seg1 + seg2)}
+                  />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-[9px] font-bold uppercase text-slate-400">
+                    {monthObj.en.slice(0, 3)}
+                  </span>
+                  <span className="text-xs font-extrabold text-slate-900">
+                    {formatINR(kpis.totalBilled)}
+                  </span>
+                  <span className="text-[10px] font-semibold text-emerald-600">
+                    {kpis.collectionRate}% Paid
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex-1 space-y-2">
+                <div className="flex items-center justify-between px-2.5 py-2 rounded-lg bg-sky-50 border border-sky-100">
+                  <div>
+                    <div className="text-[11px] font-bold text-slate-700">Revenue Billed</div>
+                    <div className="text-[10px] text-slate-500">{billedPct}% share</div>
+                  </div>
+                  <div className="text-xs font-extrabold text-sky-700">
+                    {formatINR(kpis.totalBilled)}
                   </div>
                 </div>
-              )
-            })()}
+
+                <div className="flex items-center justify-between px-2.5 py-2 rounded-lg bg-emerald-50 border border-emerald-100">
+                  <div>
+                    <div className="text-[11px] font-bold text-slate-700">Collected (Paid)</div>
+                    <div className="text-[10px] text-slate-500">{collectedPct}% share</div>
+                  </div>
+                  <div className="text-xs font-extrabold text-emerald-700">
+                    {formatINR(kpis.totalCollected)}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between px-2.5 py-2 rounded-lg bg-rose-50 border border-rose-100">
+                  <div>
+                    <div className="text-[11px] font-bold text-slate-700">Pending Due</div>
+                    <div className="text-[10px] text-slate-500">{duePct}% share</div>
+                  </div>
+                  <div className="text-xs font-extrabold text-rose-600">
+                    {formatINR(kpis.totalOutstanding)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: Top 5 Pending Balances */}
+          <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200/80 flex flex-col">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Top 5 Pending Balances</h2>
+                <p className="text-[11px] text-slate-500">Click any bar to inspect customer ledger</p>
+              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-600">
+                Action Required
+              </span>
+            </div>
+
+            <div className="space-y-2.5 flex-1">
+              {topPending.length === 0 ? (
+                <div className="text-xs text-slate-400 py-8 text-center">No pending dues!</div>
+              ) : (
+                topPending.map((c) => {
+                  const maxDue = topPending[0]?.netBalance || 1
+                  const pct = Math.max(8, Math.round((c.netBalance / maxDue) * 100))
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedCustomer(c.fullCust)}
+                      className="w-full text-left group"
+                    >
+                      <div className="flex items-center justify-between text-xs mb-1">
+                        <span className="font-semibold text-slate-800 group-hover:text-sky-700 truncate">
+                          {c.name}{' '}
+                          <span className="text-[10px] font-normal text-slate-400">({c.code})</span>
+                        </span>
+                        <span className="font-bold text-rose-600 shrink-0 ml-2">
+                          {formatINR(c.netBalance)}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-amber-500 to-rose-600 transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Card 3: Vennapusa Report */}
+          <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200/80 flex flex-col">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Vennapusa Report ({monthObj.en})
+                </h2>
+                <p className="text-[11px] text-slate-500">Top butter buyers &amp; monthly totals</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => scrollToLedgerWithFilter('VENNAPUSA')}
+                className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-800 transition"
+              >
+                Filter Table ↓
+              </button>
+            </div>
+
+            <div className="space-y-2.5 flex-1">
+              {topVennapusa.length === 0 ? (
+                <div className="text-xs text-slate-400 py-8 text-center">
+                  No Vennapusa orders this month.
+                </div>
+              ) : (
+                topVennapusa.map((c) => {
+                  const maxAmt = topVennapusa[0]?.vennapusaAmount || 1
+                  const pct = Math.max(12, Math.round((c.vennapusaAmount / maxAmt) * 100))
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedCustomer(c.fullCust)}
+                      className="w-full text-left group"
+                    >
+                      <div className="flex items-center justify-between text-xs mb-1">
+                        <span className="font-semibold text-slate-800 group-hover:text-amber-700 truncate">
+                          {c.name}{' '}
+                          <span className="text-[10px] font-normal text-slate-400">({c.code})</span>
+                        </span>
+                        <span className="font-bold text-amber-700 shrink-0 ml-2">
+                          {formatKg(c.vennapusaKg)} • {formatINR(c.vennapusaAmount)}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 bg-amber-50 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Row 2: Full-Width 3-Line Daily Milk Delivery Pulse */}
+        <section className="bg-white rounded-xl p-4 shadow-sm border border-slate-200/80">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Daily Milk Delivery Pulse ({monthObj.en} {selectedYear})
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Hover or tap any day to inspect exact Morning, Evening &amp; Total litres
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              {inspectedDay && (
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-slate-100 border border-slate-200 font-semibold">
+                  <span className="text-slate-600">Day {inspectedDay.day}:</span>
+                  <span className="text-[#0f766e]">Total {inspectedDay.total} L</span>
+                  <span className="text-slate-300">|</span>
+                  <span className="text-[#0284c7]">Morning {inspectedDay.am} L</span>
+                  <span className="text-slate-300">|</span>
+                  <span className="text-[#f59e0b]">Evening {inspectedDay.pm} L</span>
+                </div>
+              )}
+
+              <div className="flex items-center gap-3 text-[11px] font-semibold">
+                <span className="flex items-center gap-1 text-[#0f766e]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#0f766e]" /> Total
+                </span>
+                <span className="flex items-center gap-1 text-[#0284c7]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#0284c7]" /> Morning
+                </span>
+                <span className="flex items-center gap-1 text-[#f59e0b]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b]" /> Evening
+                </span>
+              </div>
+            </div>
           </div>
 
           {loading ? (
-            <div style={{ padding: '48px 12px', textAlign: 'center', color: '#64748b', fontWeight: 700, background: '#f8fafc', borderRadius: '10px', fontSize: '13px' }}>
+            <div className="py-10 text-center text-xs font-semibold text-slate-500 bg-slate-50 rounded-lg">
               Loading daily delivery pulse...
             </div>
-          ) : dailySeries.length === 0 ? (
-            <div style={{ padding: '48px 12px', textAlign: 'center', color: '#64748b', fontWeight: 700, background: '#f8fafc', borderRadius: '10px', fontSize: '13px' }}>
-              No day-wise delivery records found for {monthNames[month - 1]} {year}.
+          ) : dailyPulse.length === 0 ? (
+            <div className="py-10 text-center text-xs font-semibold text-slate-500 bg-slate-50 rounded-lg">
+              No day-wise delivery records found for {monthObj.en} {selectedYear}.
             </div>
-          ) : (() => {
-            const maxDay = Math.ceil(Math.max(10, ...dailySeries.map(d => d.total)) / 5) * 5
-            const svgW = 1040
-            const svgH = 265
-            const padL = 44, padR = 24, padT = 26, padB = 34
-            const plotW = svgW - padL - padR
-            const plotH = svgH - padT - padB
-            const stepX = plotW / Math.max(1, dailySeries.length - 1)
-            const pts = dailySeries.map((d, idx) => {
-              const x = padL + (dailySeries.length === 1 ? plotW / 2 : idx * stepX)
-              return {
-                ...d,
-                x,
-                yTot: padT + plotH - (d.total / maxDay) * plotH,
-                yAm: padT + plotH - (d.morning / maxDay) * plotH,
-                yPm: padT + plotH - (d.evening / maxDay) * plotH
-              }
-            })
-            const totLine = pts.map(p => `${p.x},${p.yTot}`).join(' ')
-            const amLine = pts.map(p => `${p.x},${p.yAm}`).join(' ')
-            const pmLine = pts.map(p => `${p.x},${p.yPm}`).join(' ')
-            const totArea = `${pts[0].x},${padT + plotH} ${totLine} ${pts[pts.length - 1].x},${padT + plotH}`
-            const showEvery = dailySeries.length > 20 ? 2 : 1
-            return (
-              <div style={{ background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '6px' }}>
-                <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: '250px', display: 'block' }}>
-                  <defs>
-                    <linearGradient id="totPulseFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#0f766e" stopOpacity="0.16" />
-                      <stop offset="100%" stopColor="#0f766e" stopOpacity="0.01" />
-                    </linearGradient>
-                  </defs>
-                  {[0, 0.25, 0.5, 0.75, 1].map((t, i) => {
-                    const gy = padT + plotH - t * plotH
-                    return (
-                      <g key={i}>
-                        <line x1={padL} y1={gy} x2={svgW - padR} y2={gy} stroke="#e2e8f0" strokeDasharray={t === 0 ? undefined : '4 4'} />
-                        <text x={padL - 8} y={gy + 4} textAnchor="end" fontSize="11" fill="#64748b" fontWeight="700">{Math.round(t * maxDay)}L</text>
-                      </g>
-                    )
-                  })}
-                  <polygon fill="url(#totPulseFill)" points={totArea} />
-                  <polyline fill="none" stroke="#0f766e" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" points={totLine} />
-                  <polyline fill="none" stroke="#0284c7" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" points={amLine} />
-                  <polyline fill="none" stroke="#f59e0b" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" points={pmLine} />
-                  {pts.map((p, idx) => {
-                    const isActive = hoveredDay?.day === p.day
-                    const showLabel = isActive || idx % showEvery === 0 || idx === pts.length - 1
-                    return (
-                      <g
-                        key={p.day}
-                        style={{ cursor: 'pointer' }}
-                        onMouseEnter={() => setHoveredDay(p)}
-                        onClick={() => setHoveredDay(p)}
-                      >
-                        {isActive && (
-                          <line x1={p.x} y1={padT} x2={p.x} y2={padT + plotH} stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="3 3" />
-                        )}
-                        <circle cx={p.x} cy={p.yTot} r={isActive ? '6' : '4.2'} fill="#0f766e" stroke="#fff" strokeWidth="1.5" />
-                        <circle cx={p.x} cy={p.yPm} r={isActive ? '5.5' : '3.8'} fill="#f59e0b" stroke="#fff" strokeWidth="1.4" />
-                        <circle cx={p.x} cy={p.yAm} r={isActive ? '5.5' : '3.8'} fill="#0284c7" stroke="#fff" strokeWidth="1.4" />
-                        {showLabel && (
-                          <>
-                            <text x={p.x} y={p.yTot - 8} textAnchor="middle" fontSize="11" fontWeight="900" fill="#0f766e">{p.total.toFixed(0)}</text>
-                            <text x={p.x} y={p.yPm - 7} textAnchor="middle" fontSize="10" fontWeight="800" fill="#b45309">{p.evening.toFixed(0)}</text>
-                            <text x={p.x} y={p.yAm + 14} textAnchor="middle" fontSize="10" fontWeight="800" fill="#0369a1">{p.morning.toFixed(0)}</text>
-                          </>
-                        )}
-                        <text x={p.x} y={svgH - 9} textAnchor="middle" fontSize="11.5" fontWeight={isActive ? '900' : '700'} fill={isActive ? '#0f172a' : '#475569'}>
-                          {p.day}
-                        </text>
-                        <rect x={p.x - stepX / 2} y={padT} width={Math.max(16, stepX)} height={plotH + 24} fill="transparent" />
-                      </g>
-                    )
-                  })}
-                </svg>
-              </div>
-            )
-          })()}
-        </div>
-
-      {/* Customer & Vennapusa Ledger Matrix - Executive Edition */}
-      {(() => {
-        const maxRowMilk = Math.max(1, ...filteredRows.map(x => Number(x.MilkQuantity || 0)))
-        const routeScopedRows = mergedRows.filter(r => {
-          const isInactive = r.FullCust && r.FullCust.IsActive === false
-          if (isInactive && Math.abs(r.NetDue) <= 0.01 && r.MonthBill <= 0.01 && r.VeenaPusaTotal <= 0.01) return false
-          if (routeFilter === 'MORNING' && r.Shift !== 'MORNING' && r.Shift !== 'BOTH') return false
-          if (routeFilter === 'EVENING' && r.Shift !== 'EVENING' && r.Shift !== 'BOTH') return false
-          return true
-        })
-        const filterCounts = {
-          ALL: routeScopedRows.length,
-          VENNAPUSA: routeScopedRows.filter(r => r.VeenaPusaQty > 0 || r.VeenaPusaTotal > 0).length,
-          DUE: routeScopedRows.filter(r => r.NetDue > 0.01).length,
-          PAID: routeScopedRows.filter(r => r.NetDue <= 0.01).length
-        }
-
-        return (
-          <div ref={matrixRef} style={{ background: '#fff', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(15,23,42,0.05)', overflow: 'hidden' }}>
-            {/* Top Matrix Banner */}
-            <div style={{
-              background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-              padding: '16px 20px',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '12px',
-              borderBottom: '2px solid #f2c811'
-            }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <h3 style={{ margin: 0, fontSize: '16.5px', fontWeight: 900, color: '#ffffff' }}>
-                    Customer &amp; Vennapusa Ledger Matrix
-                  </h3>
-                  <span style={{ background: '#f2c811', color: '#0f172a', fontSize: '11.5px', fontWeight: 900, padding: '2px 9px', borderRadius: '999px' }}>
-                    {filteredRows.length} Accounts
-                  </span>
-                  <span style={{
-                    fontSize: '11px',
-                    fontWeight: 900,
-                    padding: '2px 9px',
-                    borderRadius: '999px',
-                    background: isCurrentUnfinalizedMonth ? '#fef3c7' : '#dcfce7',
-                    color: isCurrentUnfinalizedMonth ? '#92400e' : '#15803d'
-                  }}>
-                    {isCurrentUnfinalizedMonth ? 'DRAFT BILL (Running)' : 'FINALIZED BILL'}
-                  </span>
-                </div>
-                <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '3px' }}>
-                  Click any customer row to open full daily delivery calendar &amp; payment history
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    type="text"
-                    placeholder="Search name or code..."
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    style={{
-                      padding: '8px 30px 8px 12px',
-                      borderRadius: '9px',
-                      border: '1px solid #334155',
-                      background: '#0f172a',
-                      color: '#f8fafc',
-                      minWidth: '195px',
-                      fontSize: '13px',
-                      fontWeight: 600,
-                      outline: 'none'
-                    }}
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      onClick={() => setSearch('')}
-                      style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontWeight: 900, fontSize: '13px' }}
-                    >
-                      &#10005;
-                    </button>
-                  )}
-                </div>
-
-                {[
-                  { id: 'ALL', label: 'All', activeBg: '#f2c811', activeFg: '#0f172a' },
-                  { id: 'VENNAPUSA', label: 'Vennapusa', activeBg: '#f59e0b', activeFg: '#0f172a' },
-                  { id: 'DUE', label: 'Pending Due', activeBg: '#ef4444', activeFg: '#ffffff' },
-                  { id: 'PAID', label: 'Settled / Adv', activeBg: '#16a34a', activeFg: '#ffffff' }
-                ].map(f => {
-                  const isOn = dueFilter === f.id
+          ) : (
+            <div className="w-full overflow-x-auto bg-slate-50/70 rounded-lg border border-slate-100 p-1">
+              <svg
+                viewBox={`0 0 ${chartW} ${chartH}`}
+                className="w-full min-w-[680px] h-52 select-none"
+                onMouseLeave={() => setActiveDay(null)}
+              >
+                {[0.25, 0.5, 0.75, 1].map((frac, idx) => {
+                  const y = padT + frac * (chartH - padT - padB)
                   return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setDueFilter(f.id)}
-                      style={{
-                        padding: '7px 12px',
-                        borderRadius: '9px',
-                        border: isOn ? 'none' : '1px solid #334155',
-                        fontWeight: 800,
-                        fontSize: '12px',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        background: isOn ? f.activeBg : 'rgba(255,255,255,0.06)',
-                        color: isOn ? f.activeFg : '#e2e8f0'
-                      }}
-                    >
-                      <span>{f.label}</span>
-                      <span style={{
-                        fontSize: '10.5px',
-                        padding: '1px 6px',
-                        borderRadius: '999px',
-                        background: isOn ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.12)',
-                        color: 'inherit'
-                      }}>
-                        {filterCounts[f.id]}
-                      </span>
-                    </button>
+                    <line
+                      key={idx}
+                      x1={padL}
+                      x2={chartW - padR}
+                      y1={y}
+                      y2={y}
+                      stroke="#e2e8f0"
+                      strokeDasharray="3 3"
+                      strokeWidth="1"
+                    />
                   )
                 })}
-              </div>
+
+                <path d={buildPath('total')} fill="none" stroke="#0f766e" strokeWidth="2.8" />
+                <path d={buildPath('am')} fill="none" stroke="#0284c7" strokeWidth="2.2" />
+                <path d={buildPath('pm')} fill="none" stroke="#f59e0b" strokeWidth="2.2" />
+
+                {dailyPulse.map((d, i) => {
+                  const x = getX(i)
+                  const yTotal = getY(d.total)
+                  const yAm = getY(d.am)
+                  const yPm = getY(d.pm)
+                  const isSelected = inspectedDay?.day === d.day
+
+                  return (
+                    <g
+                      key={d.day}
+                      className="cursor-pointer"
+                      onMouseEnter={() => setActiveDay(d.day)}
+                      onClick={() => setActiveDay(d.day)}
+                    >
+                      {isSelected && (
+                        <line
+                          x1={x}
+                          x2={x}
+                          y1={padT}
+                          y2={chartH - padB}
+                          stroke="#94a3b8"
+                          strokeDasharray="3 3"
+                          strokeWidth="1"
+                        />
+                      )}
+
+                      <rect
+                        x={x - 14}
+                        y={padT}
+                        width={28}
+                        height={chartH - padT - padB}
+                        fill="transparent"
+                      />
+
+                      <circle
+                        cx={x}
+                        cy={yTotal}
+                        r={isSelected ? 5 : 3.4}
+                        fill="#0f766e"
+                        stroke="#fff"
+                        strokeWidth="1.3"
+                      />
+                      {d.total > 0 && (i % 2 === 0 || isSelected) && (
+                        <text
+                          x={x}
+                          y={yTotal - 8}
+                          textAnchor="middle"
+                          fontSize="9.5"
+                          fontWeight="800"
+                          fill="#0f766e"
+                        >
+                          {Math.round(d.total)}
+                        </text>
+                      )}
+
+                      <circle cx={x} cy={yAm} r={isSelected ? 4.2 : 2.8} fill="#0284c7" />
+                      <circle cx={x} cy={yPm} r={isSelected ? 4.2 : 2.8} fill="#f59e0b" />
+
+                      <text
+                        x={x}
+                        y={chartH - 8}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fontWeight={isSelected ? '800' : '600'}
+                        fill={isSelected ? '#0f172a' : '#64748b'}
+                      >
+                        {d.day}
+                      </text>
+                    </g>
+                  )
+                })}
+              </svg>
+            </div>
+          )}
+        </section>
+
+        {/* 4. CUSTOMER & VENNAPUSA LEDGER MATRIX */}
+        <section
+          ref={ledgerRef}
+          className="bg-white rounded-xl shadow-md border border-slate-200/80 overflow-hidden"
+        >
+          <div className="bg-slate-900 text-white px-4 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b-2 border-[#f2c811]">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-bold tracking-tight">Customer &amp; Vennapusa Ledger Matrix</h2>
+              <span className="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-[11px] font-bold">
+                {filteredLedger.length} Accounts
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  isFinalized
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'bg-amber-400/20 text-amber-300'
+                }`}
+              >
+                {isFinalized ? 'FINALIZED BILL' : 'DRAFT BILL (Running)'}
+              </span>
             </div>
 
-            {loading ? (
-              <div style={{ padding: '36px', textAlign: 'center', color: '#64748b', fontWeight: 700 }}>Loading Ledger Matrix...</div>
-            ) : filteredRows.length === 0 ? (
-              <div style={{ padding: '40px 20px', textAlign: 'center' }}>
-                <div style={{ fontSize: '15px', fontWeight: 800, color: '#0f172a' }}>No customers match this filter</div>
-                <div style={{ fontSize: '12.5px', color: '#64748b', marginTop: '4px' }}>Try clearing the search box or switching back to All accounts.</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name or code..."
+                className="bg-slate-800 border border-slate-700 text-xs text-white placeholder-slate-400 rounded-lg px-3 py-1.5 w-48 focus:outline-none focus:ring-2 focus:ring-[#f2c811]"
+              />
+
+              {[
+                { id: 'ALL', label: 'All', count: ledgerCounts.all },
+                { id: 'VENNAPUSA', label: 'Vennapusa', count: ledgerCounts.vennapusa },
+                { id: 'DUE', label: 'Pending Due', count: ledgerCounts.due },
+                { id: 'SETTLED', label: 'Settled / Adv', count: ledgerCounts.settled },
+              ].map((btn) => (
                 <button
+                  key={btn.id}
                   type="button"
-                  onClick={() => { setSearch(''); setDueFilter('ALL'); setRouteFilter('ALL') }}
-                  style={{ marginTop: '12px', padding: '8px 16px', borderRadius: '8px', border: 'none', background: '#0f172a', color: '#f2c811', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}
+                  onClick={() => setLedgerFilter(btn.id)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+                    ledgerFilter === btn.id
+                      ? 'bg-[#f2c811] text-slate-950'
+                      : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  }`}
                 >
-                  Reset All Filters
+                  <span>{btn.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] ${
+                      ledgerFilter === btn.id
+                        ? 'bg-slate-950/15 text-slate-950'
+                        : 'bg-slate-700 text-slate-300'
+                    }`}
+                  >
+                    {btn.count}
+                  </span>
                 </button>
-              </div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px' }}>
-                  <thead>
-                    <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', color: '#475569', fontSize: '11.5px', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                      <th style={{ padding: '12px 14px', textAlign: 'left', fontWeight: 800 }}>Customer</th>
-                      <th style={{ padding: '12px 10px', textAlign: 'center', fontWeight: 800 }}>Route</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>Milk Volume</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>Vennapusa</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>Month Bill</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>Old Due</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>Paid</th>
-                      <th style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 800 }}>Net Balance</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredRows.map((r, idx) => {
-                      const mQty = Number(r.MilkQuantity || 0)
-                      const barPct = Math.min(100, Math.round((mQty / maxRowMilk) * 100))
-                      const hasVp = r.VeenaPusaQty > 0 || r.VeenaPusaTotal > 0
-                      const isDue = r.NetDue > 0.01
-                      const isAdv = r.NetDue < -0.01
-                      return (
-                        <tr
-                          key={r.CustomerID}
-                          onClick={() => setSelectedCustomer(r.FullCust)}
-                          style={{
-                            borderBottom: '1px solid #f1f5f9',
-                            background: idx % 2 === 0 ? '#ffffff' : '#fafbfc',
-                            cursor: 'pointer',
-                            transition: 'background 0.15s'
-                          }}
-                          onMouseEnter={e => { e.currentTarget.style.background = '#eff6ff' }}
-                          onMouseLeave={e => { e.currentTarget.style.background = idx % 2 === 0 ? '#ffffff' : '#fafbfc' }}
-                        >
-                          <td style={{ padding: '11px 14px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <span style={{
-                                fontSize: '11px',
-                                fontWeight: 800,
-                                color: '#475569',
-                                background: '#f1f5f9',
-                                border: '1px solid #e2e8f0',
-                                padding: '3px 7px',
-                                borderRadius: '6px',
-                                fontFamily: 'monospace'
-                              }}>
-                                {r.CustomerCode}
-                              </span>
-                              <div>
-                                <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '13.5px' }}>{r.CustomerName}</div>
-                                {r.FullCust?.ReferenceName && (
-                                  <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>{r.FullCust.ReferenceName}</div>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-
-                          <td style={{ padding: '11px 10px', textAlign: 'center' }}>
-                            <span style={{
-                              fontSize: '11px',
-                              fontWeight: 800,
-                              padding: '3px 9px',
-                              borderRadius: '999px',
-                              background: r.Shift === 'EVENING' ? '#eef2ff' : r.Shift === 'BOTH' ? '#dcfce7' : '#fef3c7',
-                              color: r.Shift === 'EVENING' ? '#3730a3' : r.Shift === 'BOTH' ? '#15803d' : '#b45309'
-                            }}>
-                              {r.Shift === 'EVENING' ? 'PM' : r.Shift === 'BOTH' ? 'AM+PM' : 'AM'}
-                            </span>
-                          </td>
-
-                          <td style={{ padding: '11px 14px', textAlign: 'right' }}>
-                            <div style={{ fontWeight: 800, color: '#0369a1' }}>{mQty.toFixed(2)} L</div>
-                            <div style={{ width: '68px', height: '4px', background: '#e2e8f0', borderRadius: '99px', marginLeft: 'auto', marginTop: '4px', overflow: 'hidden' }}>
-                              <div style={{ width: `${barPct}%`, height: '100%', background: '#0284c7', borderRadius: '99px' }} />
-                            </div>
-                          </td>
-
-                          <td style={{ padding: '11px 14px', textAlign: 'right' }}>
-                            {hasVp ? (
-                              <span style={{ display: 'inline-block', background: '#fffbeb', border: '1px solid #fde68a', color: '#b45309', fontWeight: 800, fontSize: '12px', padding: '3px 8px', borderRadius: '7px' }}>
-                                {r.VeenaPusaQty.toFixed(2)} Kg &bull; &#8377;{r.VeenaPusaTotal.toFixed(0)}
-                              </span>
-                            ) : (
-                              <span style={{ color: '#cbd5e1', fontWeight: 700 }}>&mdash;</span>
-                            )}
-                          </td>
-
-                          <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 800, color: '#0f172a' }}>
-                            &#8377;{r.MonthBill.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                          </td>
-
-                          <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 700, color: r.OldDue > 0 ? '#b45309' : '#94a3b8' }}>
-                            &#8377;{r.OldDue.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                          </td>
-
-                          <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 800, color: r.PaidAmt > 0 ? '#15803d' : '#94a3b8' }}>
-                            &#8377;{r.PaidAmt.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                          </td>
-
-                          <td style={{ padding: '11px 16px', textAlign: 'right' }}>
-                            <span style={{
-                              display: 'inline-block',
-                              padding: '4px 10px',
-                              borderRadius: '999px',
-                              fontSize: '12px',
-                              fontWeight: 900,
-                              background: isDue ? '#fef2f2' : isAdv ? '#eff6ff' : '#f0fdf4',
-                              color: isDue ? '#dc2626' : isAdv ? '#1d4ed8' : '#15803d',
-                              border: `1px solid ${isDue ? '#fecaca' : isAdv ? '#bfdbfe' : '#bbf7d0'}`
-                            }}>
-                              {isDue
-                                ? `\u20B9${r.NetDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })} DUE`
-                                : isAdv
-                                  ? `\u20B9${Math.abs(r.NetDue).toLocaleString('en-IN', { maximumFractionDigits: 0 })} ADV`
-                                  : 'SETTLED'}
-                            </span>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                  <tfoot>
-                    <tr style={{ background: '#0f172a', color: '#ffffff', fontWeight: 900, fontSize: '13.5px' }}>
-                      <td colSpan={2} style={{ padding: '13px 14px' }}>
-                        TOTAL ({filteredRows.length} Accounts)
-                      </td>
-                      <td style={{ padding: '13px 14px', textAlign: 'right', color: '#38bdf8' }}>
-                        {totals.litres.toFixed(2)} L
-                      </td>
-                      <td style={{ padding: '13px 14px', textAlign: 'right', color: '#fbbf24' }}>
-                        {totals.vpQty.toFixed(2)} Kg (&bull; &#8377;{totals.vpTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })})
-                      </td>
-                      <td style={{ padding: '13px 14px', textAlign: 'right' }}>
-                        &#8377;{totals.monthBill.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                      </td>
-                      <td style={{ padding: '13px 14px', textAlign: 'right', color: '#fcd34d' }}>
-                        &#8377;{totals.oldDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                      </td>
-                      <td style={{ padding: '13px 14px', textAlign: 'right', color: '#4ade80' }}>
-                        &#8377;{totals.paid.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                      </td>
-                      <td style={{ padding: '13px 16px', textAlign: 'right', color: '#f87171' }}>
-                        &#8377;{totals.netDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })} DUE
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            )}
+              ))}
+            </div>
           </div>
-        )
-      })()}
+
+          <div className="overflow-x-auto max-h-[560px]">
+            <table className="w-full text-left border-collapse">
+              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="py-2.5 px-4">Customer</th>
+                  <th className="py-2.5 px-3 text-center">Route</th>
+                  <th className="py-2.5 px-3 text-right">Milk Volume</th>
+                  <th className="py-2.5 px-3 text-center">Vennapusa</th>
+                  <th className="py-2.5 px-3 text-right">Month Bill</th>
+                  <th className="py-2.5 px-3 text-right">Old Due</th>
+                  <th className="py-2.5 px-3 text-right">Paid</th>
+                  <th className="py-2.5 px-4 text-right">Net Balance</th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {filteredLedger.map((c) => {
+                  const milkBarPct = Math.round((c.milkLitres / maxMilkInLedger) * 100)
+                  return (
+                    <tr
+                      key={c.id}
+                      onClick={() => setSelectedCustomer(c.fullCust)}
+                      className="hover:bg-sky-50/70 cursor-pointer transition"
+                    >
+                      <td className="py-2.5 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-600">
+                            {c.code}
+                          </span>
+                          <div>
+                            <div className="font-bold text-slate-900">{c.name}</div>
+                            {c.reference && (
+                              <div className="text-[10px] text-slate-400">{c.reference}</div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="py-2.5 px-3 text-center">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            c.route === 'AM'
+                              ? 'bg-amber-100 text-amber-800'
+                              : c.route === 'PM'
+                              ? 'bg-indigo-100 text-indigo-800'
+                              : 'bg-teal-100 text-teal-800'
+                          }`}
+                        >
+                          {c.route}
+                        </span>
+                      </td>
+
+                      <td className="py-2.5 px-3 text-right">
+                        <div className="inline-flex flex-col items-end">
+                          <span className="font-bold text-sky-700">{formatLitres(c.milkLitres)}</span>
+                          <div className="w-20 h-1.5 bg-slate-100 rounded-full mt-1 overflow-hidden">
+                            <div
+                              className="h-full bg-sky-500 rounded-full"
+                              style={{ width: `${milkBarPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="py-2.5 px-3 text-center">
+                        {c.vennapusaKg > 0 || c.vennapusaAmount > 0 ? (
+                          <span className="inline-block px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                            {formatKg(c.vennapusaKg)} • {formatINR(c.vennapusaAmount)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+
+                      <td className="py-2.5 px-3 text-right font-bold text-slate-800">
+                        {formatINR(c.monthBill)}
+                      </td>
+
+                      <td className="py-2.5 px-3 text-right text-slate-500">
+                        {formatINR(c.oldDue)}
+                      </td>
+
+                      <td className="py-2.5 px-3 text-right font-semibold text-emerald-700">
+                        {formatINR(c.paid)}
+                      </td>
+
+                      <td className="py-2.5 px-4 text-right">
+                        {c.netBalance > 0.01 ? (
+                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-extrabold">
+                            {formatINR(c.netBalance)} DUE
+                          </span>
+                        ) : c.netBalance < -0.01 ? (
+                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 text-[11px] font-extrabold">
+                            {formatINR(Math.abs(c.netBalance))} ADV
+                          </span>
+                        ) : (
+                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-extrabold">
+                            SETTLED
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+
+              <tfoot className="sticky bottom-0 z-10 bg-slate-950 text-white text-xs font-bold">
+                <tr>
+                  <td className="py-3 px-4" colSpan={2}>
+                    TOTAL ({filteredLedger.length} Accounts)
+                  </td>
+                  <td className="py-3 px-3 text-right text-sky-300">
+                    {formatLitres(ledgerTotals.milk)}
+                  </td>
+                  <td className="py-3 px-3 text-center text-amber-300">
+                    {formatKg(ledgerTotals.vennapusaKg)} • {formatINR(ledgerTotals.vennapusaAmt)}
+                  </td>
+                  <td className="py-3 px-3 text-right">{formatINR(ledgerTotals.monthBill)}</td>
+                  <td className="py-3 px-3 text-right text-slate-300">
+                    {formatINR(ledgerTotals.oldDue)}
+                  </td>
+                  <td className="py-3 px-3 text-right text-emerald-400">
+                    {formatINR(ledgerTotals.paid)}
+                  </td>
+                  <td className="py-3 px-4 text-right text-rose-400">
+                    {formatINR(ledgerTotals.netDue)} DUE
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      </div>
+
       {selectedCustomer && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.58)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
-          <div style={{ background: '#fff', borderRadius: '16px', maxWidth: '880px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '20px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <h3 style={{ margin: 0 }}>{selectedCustomer.CustomerName} ({selectedCustomer.CustomerCode}) - Delivery History</h3>
-              <button type="button" onClick={() => setSelectedCustomer(null)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', fontWeight: 700, cursor: 'pointer' }}>Close</button>
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+          onClick={() => setSelectedCustomer(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center mb-3">
+              <h3 className="m-0 font-bold text-slate-900">
+                {selectedCustomer.CustomerName} ({selectedCustomer.CustomerCode}) - Delivery History
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSelectedCustomer(null)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 font-bold text-xs cursor-pointer"
+              >
+                Close
+              </button>
             </div>
             <DeliveryHistory customer={selectedCustomer} />
           </div>
