@@ -1,6 +1,18 @@
 import { API_URL, TELUGU_MONTHS } from './utils/dairyShared'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import DeliveryHistory from './DeliveryHistory'
+
+function getCustomerShift(c) {
+  const raw = String(c?.DeliveryShift || c?.DeliveryTime || c?.Shift || '').trim().toLowerCase()
+  if (raw.includes('both')) return 'BOTH'
+  if (raw.includes('evening') || raw === 'pm') return 'EVENING'
+  if (raw.includes('morning') || raw === 'am') return 'MORNING'
+  const hasM = Number(c?.MorningSequence || 0) > 0
+  const hasE = Number(c?.EveningSequence || 0) > 0
+  if (hasM && hasE) return 'BOTH'
+  if (hasE) return 'EVENING'
+  return 'MORNING'
+}
 
 export default function Reports({ onNavigate }) {
   const now = new Date()
@@ -14,6 +26,7 @@ export default function Reports({ onNavigate }) {
   const [dueFilter, setDueFilter] = useState('ALL')
   const [selectedCustomer, setSelectedCustomer] = useState(null)
   const [loading, setLoading] = useState(true)
+  const matrixRef = useRef(null)
 
   async function loadReports() {
     setLoading(true)
@@ -39,7 +52,11 @@ export default function Reports({ onNavigate }) {
             CustomerCode: x.CustomerCode,
             CustomerName: x.CustomerName,
             MilkQuantity: Number(x.Bill?.MilkQuantity ?? ov.TotalMilkQuantity ?? ov.MilkQuantity ?? 0),
-            MonthTotal: Number(x.Bill?.MilkTotal || 0) + Number(x.Bill?.VeenaPusaTotal || 0),
+            MilkTotal: Number(x.Bill?.MilkTotal || 0),
+            VeenaPusaTotal: Number(x.Bill?.VeenaPusaTotal || 0),
+            PreviousDue: Number(x.Bill?.PreviousDue ?? ov.PreviousDue ?? 0),
+            AmountPaid: Number(x.Bill?.AmountPaid ?? ov.AmountPaid ?? 0),
+            BillStatus: x.Bill?.BillStatus || ov.BillStatus || '',
             BillObj: x.Bill || null
           }
         }))
@@ -68,8 +85,13 @@ export default function Reports({ onNavigate }) {
 
   const routeCounts = useMemo(() => {
     const active = customers.filter(c => c.IsActive !== false)
-    const morning = active.filter(c => String(c.DeliveryTime || '').toLowerCase().includes('morning')).length
-    const evening = active.filter(c => String(c.DeliveryTime || '').toLowerCase().includes('evening')).length
+    let morning = 0
+    let evening = 0
+    active.forEach(c => {
+      const sh = getCustomerShift(c)
+      if (sh === 'MORNING' || sh === 'BOTH') morning += 1
+      if (sh === 'EVENING' || sh === 'BOTH') evening += 1
+    })
     return { active: active.length, morning, evening }
   }, [customers])
 
@@ -83,8 +105,9 @@ export default function Reports({ onNavigate }) {
     return allIds.map(cid => {
       const c = custMap[cid] || {}
       const r = mMap[cid] || {}
+      const shift = getCustomerShift(c)
       const milkQty = Number(r.MilkQuantity ?? r.TotalLitres ?? 0)
-      const monthBill = Number(r.MilkTotal ?? 0) + Number(r.VeenaPusaTotal ?? 0) || Number(r.CurrentMonthBill ?? 0)
+      const monthBill = (Number(r.MilkTotal ?? 0) + Number(r.VeenaPusaTotal ?? 0)) || Number(r.CurrentMonthBill ?? 0)
       const oldDue = Number(r.PreviousDue ?? 0)
       const paidAmt = Number(r.AmountPaid ?? 0)
 
@@ -102,7 +125,7 @@ export default function Reports({ onNavigate }) {
         CustomerID: cid,
         CustomerCode: r.CustomerCode || c.CustomerCode || '',
         CustomerName: r.CustomerName || c.CustomerName || '',
-        DeliveryTime: c.DeliveryTime || 'Morning',
+        Shift: shift,
         MilkQuantity: milkQty,
         MonthBill: Math.round(monthBill * 100) / 100,
         OldDue: Math.round(oldDue * 100) / 100,
@@ -118,7 +141,8 @@ export default function Reports({ onNavigate }) {
     return mergedRows.filter(r => {
       const isInactive = r.FullCust && r.FullCust.IsActive === false
       if (isInactive && Math.abs(r.NetDue) <= 0.01 && r.MonthBill <= 0.01) return false
-      if (routeFilter !== 'ALL' && !String(r.DeliveryTime || '').toUpperCase().includes(routeFilter)) return false
+      if (routeFilter === 'MORNING' && r.Shift !== 'MORNING' && r.Shift !== 'BOTH') return false
+      if (routeFilter === 'EVENING' && r.Shift !== 'EVENING' && r.Shift !== 'BOTH') return false
       if (dueFilter === 'DUE' && r.NetDue <= 0.01) return false
       if (dueFilter === 'PAID' && r.NetDue > 0.01) return false
       if (!q) return true
@@ -151,12 +175,19 @@ export default function Reports({ onNavigate }) {
     return Math.min(100, Math.max(0, Math.round((totals.paid / collectible) * 100)))
   }, [totals])
 
+  function focusMatrixWithFilter(filterType) {
+    setDueFilter(filterType)
+    if (matrixRef.current) {
+      matrixRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
   function downloadCsv() {
     const lines = ['Code,Customer Name,Route,Milk Litres,Month Bill,Old Due,Paid,Net Balance']
-    filteredRows.forEach(r => lines.push([r.CustomerCode, `"${String(r.CustomerName || '').replace(/"/g, '""')}"`, r.DeliveryTime, Number(r.MilkQuantity || 0).toFixed(2), r.MonthBill.toFixed(2), r.OldDue.toFixed(2), r.PaidAmt.toFixed(2), r.NetDue.toFixed(2)].join(',')))
+    filteredRows.forEach(r => lines.push([r.CustomerCode, `"${String(r.CustomerName || '').replace(/"/g, '""')}"`, r.Shift, Number(r.MilkQuantity || 0).toFixed(2), r.MonthBill.toFixed(2), r.OldDue.toFixed(2), r.PaidAmt.toFixed(2), r.NetDue.toFixed(2)].join(',')))
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }))
-    a.download = `Milk_PowerBI_Report_${year}_${String(month).padStart(2, '0')}.csv`
+    a.download = `Milk_Report_${year}_${String(month).padStart(2, '0')}.csv`
     a.click()
   }
 
@@ -164,7 +195,7 @@ export default function Reports({ onNavigate }) {
 
   return (
     <div style={{ display: 'grid', gap: '16px' }}>
-      {/* Power BI Dark Navy + Gold Slicer Header Bar */}
+      {/* Clean Executive Header + Route & Month Slicers (No POWER ANALYTICS badge) */}
       <div style={{
         background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #0b4a8c 100%)',
         color: '#fff',
@@ -179,14 +210,14 @@ export default function Reports({ onNavigate }) {
         boxShadow: '0 8px 24px rgba(15, 23, 42, 0.16)'
       }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ background: '#f2c811', color: '#0f172a', fontWeight: 900, fontSize: '11px', padding: '2px 8px', borderRadius: '4px', letterSpacing: '0.5px' }}>POWER ANALYTICS</span>
-            <span style={{ color: '#94a3b8', fontSize: '12px', fontWeight: 700 }}>{monthNames[month - 1]} {year} ({TELUGU_MONTHS[month - 1]})</span>
+          <div style={{ color: '#93c5fd', fontSize: '12px', fontWeight: 800, letterSpacing: '0.3px' }}>
+            {monthNames[month - 1]} {year} ({TELUGU_MONTHS[month - 1]})
           </div>
-          <h2 style={{ margin: '4px 0 0', fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>Milk Delivery Executive Dashboard</h2>
+          <h2 style={{ margin: '3px 0 0', fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
+            Milk Delivery Executive Dashboard
+          </h2>
         </div>
 
-        {/* Power BI Slicer Controls */}
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           <div style={{ display: 'flex', background: 'rgba(255,255,255,0.1)', borderRadius: '8px', padding: '3px' }}>
             {['ALL', 'MORNING', 'EVENING'].map(rt => (
@@ -226,42 +257,76 @@ export default function Reports({ onNavigate }) {
         </div>
       </div>
 
-      {/* Power BI 6-Card KPI Strip */}
+      {/* Actionable Purpose-Driven KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '12px' }}>
-        <div style={{ background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #1565c0', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}>
-          <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>Active Customers</div>
+        <div
+          onClick={() => onNavigate && onNavigate('customers')}
+          title="Open Customer Master"
+          style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #1565c0', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
+            <span>Active Customers</span>
+            <span style={{ color: '#1565c0' }}>Manage &rarr;</span>
+          </div>
           <div style={{ fontSize: '24px', fontWeight: 900, color: '#0f172a', marginTop: '4px' }}>{routeCounts.active}</div>
           <div style={{ fontSize: '11.5px', color: '#1565c0', fontWeight: 700, marginTop: '2px' }}>AM: {routeCounts.morning} &bull; PM: {routeCounts.evening}</div>
         </div>
 
-        <div style={{ background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0284c7', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}>
-          <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>Milk Volume</div>
+        <div
+          onClick={() => onNavigate && onNavigate('dailyDelivery')}
+          title="Open Daily Milk Entry"
+          style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0284c7', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
+            <span>Milk Volume</span>
+            <span style={{ color: '#0284c7' }}>Enter &rarr;</span>
+          </div>
           <div style={{ fontSize: '24px', fontWeight: 900, color: '#0369a1', marginTop: '4px' }}>{totals.litres.toFixed(1)} L</div>
-          <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>{filteredRows.length} filtered accounts</div>
+          <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>{filteredRows.length} {routeFilter === 'ALL' ? 'total' : routeFilter.toLowerCase()} accounts</div>
         </div>
 
-        <div style={{ background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0d9488', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}>
-          <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>{monthNames[month - 1]} Billed</div>
+        <div
+          onClick={() => onNavigate && onNavigate('monthlyBills')}
+          title="Open Monthly Bills & Finalize"
+          style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #0d9488', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
+            <span>{monthNames[month - 1]} Billed</span>
+            <span style={{ color: '#0d9488' }}>Bills &rarr;</span>
+          </div>
           <div style={{ fontSize: '24px', fontWeight: 900, color: '#0f766e', marginTop: '4px' }}>&#8377;{totals.monthBill.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
-          <div style={{ fontSize: '11.5px', color: '#0d9488', fontWeight: 700, marginTop: '2px' }}>Current cycle revenue</div>
+          <div style={{ fontSize: '11.5px', color: '#0d9488', fontWeight: 700, marginTop: '2px' }}>View & finalize bills</div>
         </div>
 
-        <div style={{ background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #16a34a', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}>
-          <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>Total Collected</div>
+        <div
+          onClick={() => focusMatrixWithFilter('PAID')}
+          title="Filter Settled / Paid Customers"
+          style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', borderLeft: '4px solid #16a34a', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase' }}>
+            <span>Total Collected</span>
+            <span style={{ color: '#16a34a' }}>Filter &darr;</span>
+          </div>
           <div style={{ fontSize: '24px', fontWeight: 900, color: '#15803d', marginTop: '4px' }}>&#8377;{totals.paid.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
-          <div style={{ fontSize: '11.5px', color: '#16a34a', fontWeight: 700, marginTop: '2px' }}>Efficiency: {collectionRate}%</div>
+          <div style={{ fontSize: '11.5px', color: '#16a34a', fontWeight: 700, marginTop: '2px' }}>Collection rate: {collectionRate}%</div>
         </div>
 
-        <div style={{ background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #fecaca', borderLeft: '4px solid #dc2626', boxShadow: '0 2px 8px rgba(220,38,38,0.05)' }}>
-          <div style={{ fontSize: '11.5px', color: '#991b1b', fontWeight: 800, textTransform: 'uppercase' }}>Outstanding Due</div>
+        <div
+          onClick={() => focusMatrixWithFilter('DUE')}
+          title="Filter Pending Due Customers"
+          style={{ cursor: 'pointer', background: '#fff', padding: '14px 16px', borderRadius: '12px', border: '1px solid #fecaca', borderLeft: '4px solid #dc2626', boxShadow: '0 2px 8px rgba(220,38,38,0.05)' }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#991b1b', fontWeight: 800, textTransform: 'uppercase' }}>
+            <span>Outstanding Due</span>
+            <span style={{ color: '#dc2626' }}>Filter &darr;</span>
+          </div>
           <div style={{ fontSize: '24px', fontWeight: 900, color: '#dc2626', marginTop: '4px' }}>&#8377;{totals.netDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
           <div style={{ fontSize: '11.5px', color: '#b91c1c', fontWeight: 700, marginTop: '2px' }}>{totals.dueCustomers} pending accounts</div>
         </div>
       </div>
 
-      {/* Power BI 2x2 Visual Analytics Canvas */}
+      {/* 2x2 Visual Analytics Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
-        {/* Visual 1: Clustered Column Chart */}
         {trendsData.length > 0 && (() => {
           const maxMoney = Math.max(1000, ...trendsData.flatMap(d => [d.TotalRevenue, d.Collected, d.PendingDue]))
           return (
@@ -293,7 +358,6 @@ export default function Reports({ onNavigate }) {
           )
         })()}
 
-        {/* Visual 2: Power BI Area Trend Chart */}
         {trendsData.length > 0 && (() => {
           const maxLitres = Math.max(10, ...trendsData.map(d => d.MilkLitres))
           const svgW = 540, svgH = 200, padL = 46, padR = 18, padT = 22, padB = 30
@@ -342,7 +406,6 @@ export default function Reports({ onNavigate }) {
           )
         })()}
 
-        {/* Visual 3: Top 5 Pending Dues Horizontal Bar Chart (Interactive Drill-down!) */}
         <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
             <div>
@@ -375,7 +438,6 @@ export default function Reports({ onNavigate }) {
           })()}
         </div>
 
-        {/* Visual 4: Collection Efficiency Donut & Route Mix */}
         <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>Collection & Route Breakdown</div>
@@ -410,8 +472,8 @@ export default function Reports({ onNavigate }) {
         </div>
       </div>
 
-      {/* Power BI Matrix Table */}
-      <div style={{ background: '#fff', padding: '18px', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
+      {/* Customer Ledger Matrix */}
+      <div ref={matrixRef} style={{ background: '#fff', padding: '18px', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>Customer Ledger Matrix ({filteredRows.length})</h3>
@@ -431,7 +493,7 @@ export default function Reports({ onNavigate }) {
           </div>
         </div>
 
-        {loading ? <p>Loading Power Analytics...</p> : (
+        {loading ? <p>Loading Dashboard...</p> : (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px' }}>
               <thead>
@@ -456,8 +518,8 @@ export default function Reports({ onNavigate }) {
                       </button>
                     </td>
                     <td style={{ padding: '10px 12px' }}>
-                      <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '99px', background: String(r.DeliveryTime).toLowerCase().includes('evening') ? '#eef2ff' : '#fef3c7', color: String(r.DeliveryTime).toLowerCase().includes('evening') ? '#3730a3' : '#b45309' }}>
-                        {String(r.DeliveryTime).toLowerCase().includes('evening') ? 'PM' : 'AM'}
+                      <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '99px', background: r.Shift === 'EVENING' ? '#eef2ff' : r.Shift === 'BOTH' ? '#dcfce7' : '#fef3c7', color: r.Shift === 'EVENING' ? '#3730a3' : r.Shift === 'BOTH' ? '#15803d' : '#b45309' }}>
+                        {r.Shift === 'EVENING' ? 'PM' : r.Shift === 'BOTH' ? 'AM+PM' : 'AM'}
                       </span>
                     </td>
                     <td style={{ padding: '10px 12px', fontWeight: 700 }}>{Number(r.MilkQuantity || 0).toFixed(2)} L</td>
