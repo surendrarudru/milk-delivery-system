@@ -573,7 +573,7 @@ function CustomerMaster() {
   function renderCustomerForm() {
     return (
       <div
-        className="customer-modal-overlay"
+        style={{ zIndex: 9999 }} className="customer-modal-overlay"
         onClick={() => {
           if (!saving) setShowForm(false)
         }}
@@ -964,7 +964,7 @@ function CustomerMaster() {
 
     return (
       <div
-        className="customer-modal-overlay"
+        style={{ zIndex: 9999 }} className="customer-modal-overlay"
         onClick={() => setShowProfile(false)}
       >
         <div

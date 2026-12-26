@@ -14,6 +14,11 @@ export default function CustomerLedger({ customer }) {
   const [loading, setLoading] = useState(true);
   const [errMsg, setErrMsg] = useState("");
 
+  const nowIst = new Date(Date.now() + 5.5 * 3600 * 1000);
+  const currYr = nowIst.getUTCFullYear();
+  const currMo = nowIst.getUTCMonth() + 1;
+  const currYm = `${currYr}-${String(currMo).padStart(2, "0")}`;
+
   const fetchLedger = async () => {
     if (!cid) {
       setLoading(false);
@@ -24,7 +29,7 @@ export default function CustomerLedger({ customer }) {
     try {
       const [ledRes, billRes] = await Promise.all([
         fetch(`${API_URL}/customers/${cid}/ledger`),
-        fetch(`${API_URL}/billing/monthly-summary/${selYear}/${selMonth}`).catch(() => null),
+        fetch(`${API_URL}/billing/monthly-summary/${currYr}/${currMo}`).catch(() => null),
       ]);
 
       if (!ledRes.ok) throw new Error(`HTTP ${ledRes.status}`);
@@ -40,12 +45,13 @@ export default function CustomerLedger({ customer }) {
       const finSet = new Set();
       if (billRes && billRes.ok) {
         const bData = await billRes.json();
-        const bList = Array.isArray(bData) ? bData : bData.bills || bData.items || [];
-        for (const b of bList) {
-          const bCid = b.CustomerID || b.customer_id;
+        const bList = Array.isArray(bData) ? bData : bData.Rows || bData.bills || bData.items || [];
+        for (const row of bList) {
+          const b = row.Bill || row;
+          const bCid = row.CustomerID || b.CustomerID || b.customer_id;
           const st = String(b.BillStatus || b.bill_status || "").trim().toLowerCase();
-          const yr = b.BillYear || b.bill_year;
-          const mo = b.BillMonth || b.bill_month;
+          const yr = b.BillYear || b.bill_year || currYr;
+          const mo = b.BillMonth || b.bill_month || currMo;
           if (Number(bCid) === Number(cid) && st === "finalized" && yr && mo) {
             finSet.add(`${yr}-${String(mo).padStart(2, "0")}`);
           }
@@ -71,15 +77,14 @@ export default function CustomerLedger({ customer }) {
     return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   };
 
-  // Current IST year-month (YYYY-MM)
-  const nowIst = new Date(Date.now() + 5.5 * 3600 * 1000);
-  const currYm = `${nowIst.getUTCFullYear()}-${String(nowIst.getUTCMonth() + 1).padStart(2, "0")}`;
-
   const sortedRaw = [...entries].sort((a, b) => {
     const da = String(a.EntryDate || a.entry_date || a.TransactionDate || a.transaction_date || "");
     const db = String(b.EntryDate || b.entry_date || b.TransactionDate || b.transaction_date || "");
     if (da !== db) return da.localeCompare(db);
-    return Number(a.LedgerID || a.ledger_id || a.EntryID || a.entry_id || 0) - Number(b.LedgerID || b.ledger_id || b.EntryID || b.entry_id || 0);
+    return (
+      Number(a.LedgerID || a.ledger_id || a.EntryID || a.entry_id || 0) -
+      Number(b.LedgerID || b.ledger_id || b.EntryID || b.entry_id || 0)
+    );
   });
 
   let prevAllBal = 0;
@@ -88,7 +93,7 @@ export default function CustomerLedger({ customer }) {
 
   const enriched = sortedRaw.map((item, idx) => {
     const desc = item.Description || item.description || "";
-    const cat = item.Account || item.account || item.Category || item.category || "Milk";
+    const cat = item.Account || item.account || item.AccountType || item.Category || item.category || "Milk";
     const dt = item.EntryDate || item.entry_date || item.TransactionDate || item.transaction_date || "";
     const id = item.LedgerID || item.ledger_id || item.EntryID || item.entry_id || idx;
 
@@ -106,7 +111,8 @@ export default function CustomerLedger({ customer }) {
     }
 
     const backendRunningRaw = item.RunningBalance ?? item.running_balance ?? item.Balance ?? item.balance;
-    const hasBackendRunning = backendRunningRaw !== undefined && backendRunningRaw !== null && !isNaN(Number(backendRunningRaw));
+    const hasBackendRunning =
+      backendRunningRaw !== undefined && backendRunningRaw !== null && !isNaN(Number(backendRunningRaw));
     const backendRunning = hasBackendRunning ? Number(backendRunningRaw) : null;
 
     const rawType = String(item.EntryType || item.entry_type || item.Type || item.type || "").toUpperCase();
@@ -119,15 +125,14 @@ export default function CustomerLedger({ customer }) {
       (!rawType && creditVal === 0 && debitVal === 0 && (descLooksCredit || balDropped));
 
     const etype = isCredit ? "CREDIT" : "DEBIT";
-    let amt = isCredit ? (creditVal || genericAmt) : (debitVal || genericAmt);
+    let amt = isCredit ? creditVal || genericAmt : debitVal || genericAmt;
     if (amt === 0 && hasBackendRunning) {
       amt = Math.abs(backendRunning - prevAllBal);
     }
 
-    const allBal = hasBackendRunning ? backendRunning : (isCredit ? prevAllBal - amt : prevAllBal + amt);
+    const allBal = hasBackendRunning ? backendRunning : isCredit ? prevAllBal - amt : prevAllBal + amt;
     prevAllBal = allBal;
 
-    // Detect if this DEBIT is an unfinalized current-month bill
     const dtYm = String(dt).slice(0, 7);
     const mMatch = desc.match(/\b(0?[1-9]|1[0-2])\/(20\d{2})\b/);
     const descYm = mMatch ? `${mMatch[2]}-${mMatch[1].padStart(2, "0")}` : "";
@@ -168,70 +173,45 @@ export default function CustomerLedger({ customer }) {
   const debitCount = enriched.filter((r) => r.etype === "DEBIT").length;
 
   return (
-    <div style={{ fontFamily: "inherit", color: "#0f172a" }}>
-      {/* Top UPI-Style Summary Card (Matches Customer Master Due Status) */}
+    <div className="space-y-3 text-slate-900">
+      {/* Executive Navy + Gold Statement Banner */}
       <div
         style={{
-          background: "linear-gradient(135deg, #065f46 0%, #047857 100%)",
-          color: "#fff",
-          borderRadius: "14px",
-          padding: "16px 18px",
-          marginBottom: "14px",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "12px",
+          background: "linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)",
+          borderBottom: "3px solid #f2c811",
         }}
+        className="text-white rounded-2xl p-4 flex items-center justify-between flex-wrap gap-3 shadow-sm"
       >
         <div>
-          <div style={{ fontSize: "12px", opacity: 0.85, textTransform: "uppercase", letterSpacing: "0.5px" }}>
-            Statement • {cname} ({ccode})
+          <div className="text-[11px] font-bold text-sky-200 uppercase tracking-wider">
+            Statement &bull; {cname} ({ccode})
           </div>
-          <div style={{ fontSize: "24px", fontWeight: 800, marginTop: "4px" }}>
+          <div className="text-2xl font-extrabold mt-0.5 text-white">
             {settledRunning >= 1
-              ? `₹${settledRunning.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} Due`
+              ? `\u20B9${settledRunning.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} Due`
               : settledRunning <= -1
-              ? `₹${Math.abs(settledRunning).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} Advance`
-              : "₹0 • All Settled"}
+              ? `\u20B9${Math.abs(settledRunning).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} Advance`
+              : "\u20B90 \u2022 All Settled"}
           </div>
           {unfinalizedRunning > 0 && (
-            <div
-              style={{
-                display: "inline-block",
-                marginTop: "6px",
-                background: "rgba(255,255,255,0.18)",
-                padding: "3px 10px",
-                borderRadius: "999px",
-                fontSize: "12px",
-                fontWeight: 600,
-              }}
-            >
-              ⏳ Current Month Running (Not Finalized): ₹{unfinalizedRunning.toLocaleString("en-IN")}
+            <div className="inline-block mt-1.5 bg-amber-400/20 border border-amber-300/40 text-amber-200 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+              Running Month (Unfinalized): {'\u20B9'}{unfinalizedRunning.toLocaleString("en-IN")}
             </div>
           )}
         </div>
 
         <button
+          type="button"
           onClick={fetchLedger}
-          style={{
-            background: "rgba(255,255,255,0.18)",
-            border: "1px solid rgba(255,255,255,0.35)",
-            color: "#fff",
-            padding: "7px 14px",
-            borderRadius: "8px",
-            fontWeight: 600,
-            cursor: "pointer",
-            fontSize: "13px",
-          }}
+          className="bg-slate-900/75 hover:bg-slate-800 border border-white/20 text-[#f2c811] px-3.5 py-2 rounded-xl font-extrabold text-xs cursor-pointer transition"
         >
-          ↻ Refresh
+          {'\u21BB'} Refresh
         </button>
       </div>
 
-      {/* Filter Tabs */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
-        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+      {/* Filter Pills */}
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="flex gap-1.5 flex-wrap">
           {[
             { key: "ALL", label: `All (${enriched.length})` },
             { key: "CREDIT", label: `Payments Received (${creditCount})` },
@@ -239,17 +219,13 @@ export default function CustomerLedger({ customer }) {
           ].map((tab) => (
             <button
               key={tab.key}
+              type="button"
               onClick={() => setFilterType(tab.key)}
-              style={{
-                padding: "6px 12px",
-                borderRadius: "999px",
-                border: filterType === tab.key ? "1.5px solid #047857" : "1px solid #cbd5e1",
-                background: filterType === tab.key ? "#ecfdf5" : "#fff",
-                color: filterType === tab.key ? "#065f46" : "#475569",
-                fontWeight: 600,
-                fontSize: "12.5px",
-                cursor: "pointer",
-              }}
+              className={`px-3 py-1 rounded-full text-xs font-extrabold cursor-pointer transition ${
+                filterType === tab.key
+                  ? "bg-[#0f172a] text-[#f2c811] border border-slate-900"
+                  : "bg-white text-slate-600 border border-slate-300 hover:bg-slate-50"
+              }`}
             >
               {tab.label}
             </button>
@@ -259,13 +235,7 @@ export default function CustomerLedger({ customer }) {
         <select
           value={accountFilter}
           onChange={(e) => setAccountFilter(e.target.value)}
-          style={{
-            padding: "6px 10px",
-            borderRadius: "8px",
-            border: "1px solid #cbd5e1",
-            fontSize: "12.5px",
-            background: "#fff",
-          }}
+          className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white text-slate-800"
         >
           <option value="ALL">All Accounts</option>
           <option value="Milk">Milk Account</option>
@@ -274,81 +244,50 @@ export default function CustomerLedger({ customer }) {
         </select>
       </div>
 
-      {/* UPI Transaction Feed */}
+      {/* Transaction Feed */}
       {loading ? (
-        <div style={{ padding: "24px", textAlign: "center", color: "#64748b" }}>Loading transaction history...</div>
+        <div className="p-6 text-center text-xs font-semibold text-slate-500">Loading transaction history...</div>
       ) : errMsg ? (
-        <div style={{ padding: "16px", textAlign: "center", color: "#b91c1c", background: "#fef2f2", borderRadius: "10px" }}>{errMsg}</div>
+        <div className="p-4 text-center text-xs font-bold text-rose-700 bg-rose-50 rounded-xl">{errMsg}</div>
       ) : displayList.length === 0 ? (
-        <div style={{ padding: "24px", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "12px" }}>
+        <div className="p-6 text-center text-xs font-semibold text-slate-500 bg-slate-50 rounded-xl border border-slate-200">
           No transactions found for this filter.
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxHeight: "380px", overflowY: "auto", paddingRight: "2px" }}>
+        <div className="flex flex-col gap-2 max-h-[380px] overflow-y-auto pr-1">
           {displayList.map((tx, idx) => {
             const isPaid = tx.etype === "CREDIT";
             return (
               <div
                 key={tx.id || idx}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "12px 14px",
-                  background: tx.isUnfinalizedCurrent ? "#fffbeb" : "#ffffff",
-                  border: tx.isUnfinalizedCurrent ? "1px dashed #f59e0b" : "1px solid #e2e8f0",
-                  borderRadius: "12px",
-                  boxShadow: "0 1px 2px rgba(15,23,42,0.03)",
-                }}
+                className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border ${
+                  tx.isUnfinalizedCurrent
+                    ? "bg-amber-50/70 border-dashed border-amber-400"
+                    : "bg-white border-slate-200"
+                }`}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
+                <div className="flex items-center gap-3 min-w-0">
                   <div
-                    style={{
-                      width: "38px",
-                      height: "38px",
-                      borderRadius: "50%",
-                      background: isPaid ? "#dcfce7" : tx.isUnfinalizedCurrent ? "#fef3c7" : "#fee2e2",
-                      color: isPaid ? "#15803d" : tx.isUnfinalizedCurrent ? "#b45309" : "#b91c1c",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: "17px",
-                      fontWeight: 800,
-                      flexShrink: 0,
-                    }}
+                    className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-black shrink-0 ${
+                      isPaid
+                        ? "bg-emerald-100 text-emerald-700"
+                        : tx.isUnfinalizedCurrent
+                        ? "bg-amber-100 text-amber-700"
+                        : "bg-rose-100 text-rose-700"
+                    }`}
                   >
-                    {isPaid ? "↙" : tx.isUnfinalizedCurrent ? "⏳" : "↗"}
+                    {isPaid ? "\u2199" : tx.isUnfinalizedCurrent ? "\u23F3" : "\u2197"}
                   </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: "14px", color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {tx.desc}
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px", display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+                  <div className="min-w-0">
+                    <div className="font-bold text-xs sm:text-sm text-slate-900 truncate">{tx.desc}</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
                       {tx.dt && <span>{formatDate(tx.dt)}</span>}
-                      {tx.dt && <span>•</span>}
-                      <span
-                        style={{
-                          background: "#f1f5f9",
-                          padding: "1px 6px",
-                          borderRadius: "4px",
-                          fontSize: "11px",
-                          fontWeight: 600,
-                          color: "#334155",
-                        }}
-                      >
+                      {tx.dt && <span>&bull;</span>}
+                      <span className="bg-slate-100 px-1.5 py-0.5 rounded text-[10.5px] font-bold text-slate-700">
                         {tx.cat === "VeenaPusa" ? "Veena Pusa" : tx.cat === "OpeningBalance" ? "Opening" : "Milk"}
                       </span>
                       {tx.isUnfinalizedCurrent && (
-                        <span
-                          style={{
-                            background: "#fef3c7",
-                            color: "#92400e",
-                            padding: "1px 6px",
-                            borderRadius: "4px",
-                            fontSize: "11px",
-                            fontWeight: 700,
-                          }}
-                        >
+                        <span className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-[10px] font-extrabold">
                           Draft / Running
                         </span>
                       )}
@@ -356,37 +295,32 @@ export default function CustomerLedger({ customer }) {
                   </div>
                 </div>
 
-                <div style={{ textAlign: "right", flexShrink: 0, marginLeft: "10px" }}>
+                <div className="text-right shrink-0 ml-2">
                   <div
-                    style={{
-                      fontWeight: 800,
-                      fontSize: "15px",
-                      color: isPaid ? "#15803d" : tx.isUnfinalizedCurrent ? "#b45309" : "#0f172a",
-                    }}
+                    className={`font-extrabold text-sm ${
+                      isPaid ? "text-emerald-600" : tx.isUnfinalizedCurrent ? "text-amber-700" : "text-slate-900"
+                    }`}
                   >
-                    {isPaid ? `+ ₹${tx.amt.toLocaleString("en-IN")}` : `- ₹${tx.amt.toLocaleString("en-IN")}`}
+                    {isPaid ? `+ \u20B9${tx.amt.toLocaleString("en-IN")}` : `- \u20B9${tx.amt.toLocaleString("en-IN")}`}
                   </div>
                   <div
-                    style={{
-                      fontSize: "11.5px",
-                      fontWeight: 600,
-                      marginTop: "2px",
-                      color: tx.isUnfinalizedCurrent
-                        ? "#b45309"
+                    className={`text-[11px] font-bold mt-0.5 ${
+                      tx.isUnfinalizedCurrent
+                        ? "text-amber-700"
                         : tx.closingBal >= 1
-                        ? "#dc2626"
+                        ? "text-rose-600"
                         : tx.closingBal <= -1
-                        ? "#0369a1"
-                        : "#15803d",
-                    }}
+                        ? "text-sky-700"
+                        : "text-emerald-600"
+                    }`}
                   >
                     {tx.isUnfinalizedCurrent
                       ? "Not Finalized Yet"
                       : tx.closingBal >= 1
-                      ? `Bal: ₹${tx.closingBal.toLocaleString("en-IN")} Due`
+                      ? `Bal: \u20B9${tx.closingBal.toLocaleString("en-IN")} Due`
                       : tx.closingBal <= -1
-                      ? `Bal: ₹${Math.abs(tx.closingBal).toLocaleString("en-IN")} Adv`
-                      : "Settled ₹0"}
+                      ? `Bal: \u20B9${Math.abs(tx.closingBal).toLocaleString("en-IN")} Adv`
+                      : "Settled \u20B90"}
                   </div>
                 </div>
               </div>
