@@ -23,7 +23,7 @@ export default function Reports({ onNavigate }) {
     setLoading(true)
     try {
       const mCount = Math.max(1, (year - 2026) * 12 + (month - 10) + 1)
-      const [sumRes, mRes, eRes, billRes, ovRes, trRes, vpRes, delRes] = await Promise.all([
+      const [sumRes, mRes, eRes, billRes, ovRes, trRes, vpRes, delMonthRes, delRes] = await Promise.all([
         fetch(`${API_URL}/customers-summary`),
         fetch(`${API_URL}/routes/morning`),
         fetch(`${API_URL}/routes/evening`),
@@ -31,6 +31,7 @@ export default function Reports({ onNavigate }) {
         fetch(`${API_URL}/reports/monthly-overview/${year}/${month}`),
         fetch(`${API_URL}/reports/trends?year=${year}&month=${month}&months=${mCount}`),
         fetch(`${API_URL}/veenapusa?year=${year}&month=${month}`).catch(() => ({ ok: false })),
+        fetch(`${API_URL}/deliveries/monthly/${year}/${month}`).catch(() => ({ ok: false })),
         fetch(`${API_URL}/deliveries?year=${year}&month=${month}`).catch(() => ({ ok: false }))
       ])
 
@@ -49,27 +50,24 @@ export default function Reports({ onNavigate }) {
       // 1. Daily Milk Delivery Pulse (Day 1..31)
       const dayMap = {}
       const perCustMilkFromDel = {}
-      if (delRes && delRes.ok) {
-        const dList = await delRes.json()
-        if (Array.isArray(dList)) {
-          dList.forEach(d => {
-            const dStr = String(d.DeliveryDate || d.Date || '')
-            if (!dStr.startsWith(monthPrefix)) return
-            const dayNum = Number(dStr.slice(8, 10))
-            const mQty = Number(d.MorningQuantity ?? d.MorningLitres ?? 0)
-            const eQty = Number(d.EveningQuantity ?? d.EveningLitres ?? 0)
-            const totQty = (mQty + eQty) > 0 ? (mQty + eQty) : Number(d.Quantity ?? d.Litres ?? d.TotalQuantity ?? 0)
-            if (dayNum >= 1 && dayNum <= 31) {
-              if (!dayMap[dayNum]) dayMap[dayNum] = { day: dayNum, morning: 0, evening: 0, total: 0 }
-              dayMap[dayNum].morning += mQty
-              dayMap[dayNum].evening += eQty
-              dayMap[dayNum].total += totQty
-            }
-            const cid = Number(d.CustomerID)
-            if (cid) perCustMilkFromDel[cid] = (perCustMilkFromDel[cid] || 0) + totQty
-          })
+      const dRaw = (delMonthRes && delMonthRes.ok) ? await delMonthRes.json() : ((delRes && delRes.ok) ? await delRes.json() : [])
+      const dList = Array.isArray(dRaw) ? dRaw : (Array.isArray(dRaw?.Deliveries) ? dRaw.Deliveries : (Array.isArray(dRaw?.Rows) ? dRaw.Rows : []))
+      dList.forEach(d => {
+        const dStr = String(d.DeliveryDate || d.Date || '')
+        if (dStr && !dStr.startsWith(monthPrefix)) return
+        const dayNum = Number(d.Day || (dStr.length >= 10 ? dStr.slice(8, 10) : 0))
+        const mQty = Number(d.MorningQuantity ?? d.MorningLitres ?? d.Morning ?? 0)
+        const eQty = Number(d.EveningQuantity ?? d.EveningLitres ?? d.Evening ?? 0)
+        const totQty = (mQty + eQty) > 0 ? (mQty + eQty) : Number(d.Quantity ?? d.Litres ?? d.TotalQuantity ?? d.TotalLitres ?? 0)
+        if (dayNum >= 1 && dayNum <= 31) {
+          if (!dayMap[dayNum]) dayMap[dayNum] = { day: dayNum, morning: 0, evening: 0, total: 0 }
+          dayMap[dayNum].morning += mQty
+          dayMap[dayNum].evening += eQty
+          dayMap[dayNum].total += totQty
         }
-      }
+        const cid = Number(d.CustomerID)
+        if (cid) perCustMilkFromDel[cid] = (perCustMilkFromDel[cid] || 0) + totQty
+      })
       setDailySeries(Object.values(dayMap).sort((a, b) => a.day - b.day))
 
       // Vennapusa entries
@@ -82,7 +80,7 @@ export default function Reports({ onNavigate }) {
             if (dStr && !dStr.startsWith(monthPrefix)) return
             const cid = Number(item.CustomerID)
             if (!vpMap[cid]) vpMap[cid] = { qty: 0, total: 0 }
-            vpMap[cid].qty += Number(item.Quantity ?? item.WeightKg ?? item.Kg ?? 0)
+            vpMap[cid].qty += Number(item.Quantity ?? item.VeenaPusaQuantity ?? item.VennapusaQuantity ?? item.QuantityKg ?? item.WeightKg ?? item.Weight ?? item.Kg ?? 0)
             vpMap[cid].total += Number(item.TotalAmount ?? item.Amount ?? 0)
           })
         }
