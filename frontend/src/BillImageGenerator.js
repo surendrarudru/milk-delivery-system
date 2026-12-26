@@ -117,9 +117,24 @@ export async function createTeluguMonthlyReportPreview({
   totalAmountDue = 0,
   customNotes = ''
 }) {
-  const response = await fetch(
-    `${API_URL}/customers/${customerId}/delivery-calendar/${year}/${month}`
-  )
+  const [response, custRes] = await Promise.all([
+    fetch(`${API_URL}/customers/${customerId}/delivery-calendar/${year}/${month}`),
+    fetch(`${API_URL}/customers/${customerId}`).catch(() => null)
+  ])
+  const vpDateMap = {}
+  if (custRes && custRes.ok) {
+    const cData = await custRes.json().catch(() => ({}))
+    const vpList = cData.VeenaPusaEntries || cData.VennapusaEntries || cData.VeenaPusa || []
+    if (Array.isArray(vpList)) {
+      vpList.forEach(item => {
+        const rawD = String(item.EntryDate || item.Date || item.PurchaseDate || item.CreatedAt || '').slice(0, 10)
+        const amt = Number(item.TotalAmount ?? item.Amount ?? item.Price ?? 0)
+        if (rawD && amt > 0) {
+          vpDateMap[rawD] = (vpDateMap[rawD] || 0) + amt
+        }
+      })
+    }
+  }
 
   if (!response.ok) {
     throw new Error('Daily delivery calendar data load failed')
@@ -253,10 +268,19 @@ export async function createTeluguMonthlyReportPreview({
         : 0
     const totalDayQty = mQty + eQty
 
+    const vpDayAmt = Number(dayObj?.VeenaPusaAmount || dayObj?.VennapusaAmount || vpDateMap[dateStr] || 0)
+    if (vpDayAmt > 0) {
+      drawSoilPot(ctx, cx + colWidth - 22, cy + 19, 0.72)
+      ctx.fillStyle = '#c2410c'
+      ctx.font = '800 12px "Segoe UI", sans-serif'
+      ctx.textAlign = 'right'
+      ctx.fillText(`\u20B9${Math.round(vpDayAmt)}`, cx + colWidth - 36, cy + 23)
+    }
+
     ctx.fillStyle = col === 0 ? '#b91c1c' : '#111827'
     ctx.font = '700 20px "Segoe UI", sans-serif'
     ctx.textAlign = 'center'
-    ctx.fillText(String(day), cx + colWidth / 2, cy + 27)
+    ctx.fillText(String(day), vpDayAmt > 0 ? cx + 22 : cx + colWidth / 2, cy + 27)
 
     const pillW = colWidth - 26
     const pillH = 27
