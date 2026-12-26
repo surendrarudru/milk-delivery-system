@@ -1,5 +1,5 @@
 import './liquid-glass.css'
-import { safeStorage } from './utils/dairyShared'
+import { API_URL, safeStorage } from './utils/dairyShared'
 import ErrorBoundary from './components/ErrorBoundary'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
@@ -14,8 +14,7 @@ import PartnerPortal from './PartnerPortal'
 import './App.css'
 import CustomerPayments, { parseLedgerBalances } from './CustomerPayments'
 
-const isLocal = window.location.hostname === 'localhost' || window.location.hostname.startsWith('192.168.')
-const API_URL = import.meta.env.VITE_API_URL || (isLocal ? 'http://' + window.location.hostname + ':8000' : 'https://' + 'milk-delivery-api-bn26' + '.onrender.com')
+
 
 const NAV_SVGS = {
   dashboard: (
@@ -138,10 +137,7 @@ const TAB_TO_PATH = {
 const PATH_TO_TAB = { ...Object.fromEntries(Object.entries(TAB_TO_PATH).map(([k, v]) => [v, k])), '/reports': 'dashboard' }
 
 export default function App() {
-  try {
-    localStorage.setItem("milk_auto_admin", "true");
-    localStorage.setItem("role", "Admin");
-  } catch (e) {}
+  
 
   
   const [adminAuth, setAdminAuth] = useState(() => {
@@ -323,7 +319,7 @@ export default function App() {
                     ))}
                   </div>
                 </div>
-                <button type="submit" disabled={loggingIn} style={{ marginTop: '4px', padding: '12px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 800, fontSize: '14.5px', cursor: 'pointer' }}>
+                <button type="submit" disabled={loggingIn} style={{ marginTop: '4px', padding: '12px', background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)', borderBottom: '3px solid #f2c811', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 800, fontSize: '14.5px', cursor: 'pointer' }}>
                   {loggingIn ? 'Verifying...' : 'Unlock Workspace →'}
                 </button>
               </form>

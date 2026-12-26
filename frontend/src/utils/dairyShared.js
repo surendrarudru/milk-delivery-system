@@ -14,10 +14,9 @@ export const TELUGU_MONTHS = [
   'జూలై', 'ఆగస్టు', 'సెప్టెంబర్', 'అక్టోబర్', 'నవంబర్', 'డిసెంబర్'
 ]
 
-export const TELUGU_DAYS = ['à°†à°¦à°¿', 'à°¸à±‹à°®', 'à°®à°‚à°—à°³', 'à°¬à±à°§', 'à°—à±à°°à±', 'à°¶à±à°•à±à°°', 'à°¶à°¨à°¿']
+export const TELUGU_DAYS = ['\u0C06\u0C26\u0C3F', '\u0C38\u0C4B\u0C2E', '\u0C2E\u0C02\u0C17\u0C33', '\u0C2C\u0C41\u0C27', '\u0C17\u0C41\u0C30\u0C41', '\u0C36\u0C41\u0C15\u0C4D\u0C30', '\u0C36\u0C28\u0C3F']
 
-export function formatINR(val) {
-  return `â‚¹${Number(val || 0).toFixed(2)}`
+export function formatINR(val) { return `\u20B9\` }`
 }
 
 export const safeStorage = {

@@ -573,7 +573,7 @@ function CustomerMaster() {
   function renderCustomerForm() {
     return (
       <div
-        style={{ zIndex: 9999 }} style={{ zIndex: 9999 }} className="customer-modal-overlay"
+        style={{ zIndex: 9999 }} className="customer-modal-overlay"
         onClick={() => {
           if (!saving) setShowForm(false)
         }}
@@ -845,7 +845,7 @@ function CustomerMaster() {
                 <button
                   type="button"
                   onClick={() => {
-                    const clean = sanitizePhone(selectedCustomer.MobileNumber)
+                    const clean = String(selectedCustomer.MobileNumber || "").replace(/\D/g, "").slice(-10)
                     const mNames = [
                       'జనవరి', 'ఫిబ్రవరి', 'మార్చి',
                       'ఏప్రిల్', 'మే', 'జూన్',
@@ -964,7 +964,7 @@ function CustomerMaster() {
 
     return (
       <div
-        style={{ zIndex: 9999 }} style={{ zIndex: 9999 }} className="customer-modal-overlay"
+        style={{ zIndex: 9999 }} className="customer-modal-overlay"
         onClick={() => setShowProfile(false)}
       >
         <div

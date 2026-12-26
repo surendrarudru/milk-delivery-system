@@ -1295,7 +1295,7 @@ def init_security_tables():
                 VALUES
                   ('admin', 'Admin', 'Admin', :p1, TRUE),
                   ('staff', 'User', 'User', :p2, TRUE)
-                ON CONFLICT (username) DO NOTHING
+                ON CONFLICT (username) DO UPDATE SET pin_hash = EXCLUDED.pin_hash, is_active = TRUE
             """), {"p1": _hash_pin("1234"), "p2": _hash_pin("1111")})
     except Exception as e:
         logging.warning("Security init warning: %s", e)

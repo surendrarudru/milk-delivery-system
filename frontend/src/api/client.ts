@@ -29,7 +29,7 @@ export const dairyApi = {
       `/delivery/customers/${session}${date ? `?delivery_date=${date}` : ''}`
     ),
   getMonthlyBills: (year: number, month: number) =>
-    typedFetch<MonthlyBill[]>(`/billing/${year}/${month}`),
+    typedFetch<MonthlyBill[]>(`/billing/monthly-summary/${year}/${month}`),
   getCustomerPayments: (customerId: number) =>
     typedFetch<CustomerPayment[]>(`/customers/${customerId}/payments`),
 };

@@ -47,15 +47,22 @@ export default function CustomerPayments({ customer = null, onPaymentSaved = nul
       if (r.ok) {
         const data = await r.json()
         setBal(parseLedgerBalances(data))
-        const entries = Array.isArray(data?.Entries) ? data.Entries : []
-        const cred = entries
-          .filter(e => String(e.EntryType || '').toUpperCase() === 'CREDIT')
-          .reduce((s, e) => s + Number(e.Amount || 0), 0)
-        const rev = entries
+        const rawTxs = Array.isArray(data?.Transactions) ? data.Transactions : []
+        const normalized = rawTxs.map(t => ({
+          EntryDate: t.TransactionDate,
+          AccountType: t.AccountType,
+          Description: t.Description,
+          EntryType: t.TransactionType === 'Payment' || Number(t.CreditAmount || 0) > 0 ? 'CREDIT' : 'DEBIT',
+          Amount: Number(t.CreditAmount || 0) > 0 ? Number(t.CreditAmount) : Number(t.DebitAmount || 0)
+        }))
+        const cred = normalized
+          .filter(e => e.EntryType === 'CREDIT')
+          .reduce((s, e) => s + e.Amount, 0)
+        const rev = normalized
           .filter(e => String(e.Description || '').includes('Payment Reversal'))
-          .reduce((s, e) => s + Number(e.Amount || 0), 0)
+          .reduce((s, e) => s + e.Amount, 0)
         setFullPaid(Math.max(0, cred - rev))
-        setRecentEntries(entries.slice(0, 8))
+        setRecentEntries([...normalized].reverse().slice(0, 8))
       }
     } catch {}
   }
