@@ -791,12 +791,15 @@ def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
     """), {"cid": customer_id, "y": year, "m": month}).fetchone()
 
     if ex:
+        if ex.bill_status == "Finalized":
+            cur_due = conn.execute(text("SELECT total_amount_due FROM monthly_bills WHERE bill_id = :bid"), {"bid": ex.bill_id}).scalar_one()
+            return ex.bill_id, float(cur_due or 0), "skipped_finalized"
         bid = ex.bill_id
-        _sync_bill_to_ledger(conn, bid, customer_id, year, month, ma, va)
+        conn.execute(text("DELETE FROM ledger_entries WHERE customer_id = :cid AND reference_id = :bid AND entry_type = 'DEBIT' AND category IN ('Milk', 'VeenaPusa')"), {"cid": customer_id, "bid": bid})
         bals = get_customer_ledger_balances(conn, customer_id)
         po = bals["OpeningBalance"]
-        pm = bals["Milk"] - ma
-        pv = bals["VeenaPusa"] - va
+        pm = bals["Milk"]
+        pv = bals["VeenaPusa"]
         tot_due = max(Decimal("0"), po + ma + pm + va + pv)
         conn.execute(text("""
             UPDATE monthly_bills
@@ -814,11 +817,10 @@ def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
                 total_amount_due, bill_status
             ) VALUES (:cid, :y, :m, :ma, :va, 0, 0, 0, 0, 'Generated') RETURNING bill_id
         """), {"cid": customer_id, "y": year, "m": month, "ma": ma, "va": va}).scalar_one()
-        _sync_bill_to_ledger(conn, bid, customer_id, year, month, ma, va)
         bals = get_customer_ledger_balances(conn, customer_id)
         po = bals["OpeningBalance"]
-        pm = bals["Milk"] - ma
-        pv = bals["VeenaPusa"] - va
+        pm = bals["Milk"]
+        pv = bals["VeenaPusa"]
         tot_due = max(Decimal("0"), po + ma + pm + va + pv)
         conn.execute(text("""
             UPDATE monthly_bills
@@ -1068,7 +1070,7 @@ def generate_all_monthly_bills(year: int, month: int):
                 _, _, mode = _upsert_customer_bill(conn, cid, year, month)
                 if mode == "created":
                     created += 1
-                else:
+                elif mode == "updated":
                     updated += 1
         return {"message": f"Up-to-date: {created} new, {updated} refreshed!", "created": created, "updated": updated}
     except Exception as e:

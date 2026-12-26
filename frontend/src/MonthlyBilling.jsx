@@ -324,7 +324,7 @@ export default function MonthlyBilling() {
         <div>
           <h2 style={{ margin: 0 }}>Customer-wise Monthly Bills — {teMonthLabel}</h2>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>
-            Report Date: <strong>{formatGenDate(rows.find(r => r.Bill?.GeneratedAt)?.Bill?.GeneratedAt)}</strong> ? Preview Telugu bill card or share on WhatsApp
+            Report Date: <strong>{formatGenDate(rows.find(r => r.Bill?.GeneratedAt)?.Bill?.GeneratedAt)}</strong> • Preview Telugu bill card or share on WhatsApp
           </p>
         </div>
 
