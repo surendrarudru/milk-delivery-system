@@ -736,76 +736,289 @@ export default function Reports({ onNavigate }) {
           })()}
         </div>
 
-      {/* Customer & Vennapusa Ledger Matrix */}
-      <div ref={matrixRef} style={{ background: '#fff', padding: '18px', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>Customer &amp; Vennapusa Ledger Matrix ({filteredRows.length})</h3>
-            <span style={{ fontSize: '12px', color: '#64748b' }}>Click any customer name to drill down into daily calendar</span>
-          </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <input type="text" placeholder="Filter name or code..." value={search} onChange={e => setSearch(e.target.value)} style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', minWidth: '180px', fontSize: '13px' }} />
-            {[
-              { id: 'ALL', label: 'All' },
-              { id: 'VENNAPUSA', label: 'Vennapusa' },
-              { id: 'DUE', label: 'Pending Due' },
-              { id: 'PAID', label: 'Settled / Adv' }
-            ].map(f => (
-              <button key={f.id} type="button" onClick={() => setDueFilter(f.id)} style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer', background: dueFilter === f.id ? '#0f172a' : '#f8fafc', color: dueFilter === f.id ? '#f2c811' : '#334155' }}>
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
+      {/* Customer & Vennapusa Ledger Matrix - Executive Edition */}
+      {(() => {
+        const maxRowMilk = Math.max(1, ...filteredRows.map(x => Number(x.MilkQuantity || 0)))
+        const routeScopedRows = mergedRows.filter(r => {
+          const isInactive = r.FullCust && r.FullCust.IsActive === false
+          if (isInactive && Math.abs(r.NetDue) <= 0.01 && r.MonthBill <= 0.01 && r.VeenaPusaTotal <= 0.01) return false
+          if (routeFilter === 'MORNING' && r.Shift !== 'MORNING' && r.Shift !== 'BOTH') return false
+          if (routeFilter === 'EVENING' && r.Shift !== 'EVENING' && r.Shift !== 'BOTH') return false
+          return true
+        })
+        const filterCounts = {
+          ALL: routeScopedRows.length,
+          VENNAPUSA: routeScopedRows.filter(r => r.VeenaPusaQty > 0 || r.VeenaPusaTotal > 0).length,
+          DUE: routeScopedRows.filter(r => r.NetDue > 0.01).length,
+          PAID: routeScopedRows.filter(r => r.NetDue <= 0.01).length
+        }
 
-        {loading ? <p>Loading Dashboard...</p> : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px' }}>
-              <thead>
-                <tr style={{ background: '#0f172a', color: '#f8fafc', textAlign: 'left' }}>
-                  <th style={{ padding: '10px 12px', borderRadius: '8px 0 0 0' }}>Code</th>
-                  <th style={{ padding: '10px 12px' }}>Customer Name</th>
-                  <th style={{ padding: '10px 12px' }}>Route</th>
-                  <th style={{ padding: '10px 12px' }}>Milk (L)</th>
-                  <th style={{ padding: '10px 12px' }}>Vennapusa</th>
-                  <th style={{ padding: '10px 12px' }}>Month Bill</th>
-                  <th style={{ padding: '10px 12px' }}>Old Due</th>
-                  <th style={{ padding: '10px 12px' }}>Paid</th>
-                  <th style={{ padding: '10px 12px', borderRadius: '0 8px 0 0' }}>Net Balance</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRows.map((r, idx) => (
-                  <tr key={r.CustomerID} style={{ borderBottom: '1px solid #f1f5f9', background: idx % 2 === 0 ? '#ffffff' : '#f8fafc' }}>
-                    <td style={{ padding: '10px 12px', fontWeight: 800, color: '#64748b' }}>{r.CustomerCode}</td>
-                    <td style={{ padding: '10px 12px' }}>
-                      <button type="button" onClick={() => setSelectedCustomer(r.FullCust)} style={{ background: 'none', border: 'none', color: '#1565c0', fontWeight: 800, cursor: 'pointer', padding: 0, textAlign: 'left' }}>
-                        {r.CustomerName}
-                      </button>
-                    </td>
-                    <td style={{ padding: '10px 12px' }}>
-                      <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '99px', background: r.Shift === 'EVENING' ? '#eef2ff' : r.Shift === 'BOTH' ? '#dcfce7' : '#fef3c7', color: r.Shift === 'EVENING' ? '#3730a3' : r.Shift === 'BOTH' ? '#15803d' : '#b45309' }}>
-                        {r.Shift === 'EVENING' ? 'PM' : r.Shift === 'BOTH' ? 'AM+PM' : 'AM'}
+        return (
+          <div ref={matrixRef} style={{ background: '#fff', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(15,23,42,0.05)', overflow: 'hidden' }}>
+            {/* Top Matrix Banner */}
+            <div style={{
+              background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+              padding: '16px 20px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px',
+              borderBottom: '2px solid #f2c811'
+            }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <h3 style={{ margin: 0, fontSize: '16.5px', fontWeight: 900, color: '#ffffff' }}>
+                    Customer &amp; Vennapusa Ledger Matrix
+                  </h3>
+                  <span style={{ background: '#f2c811', color: '#0f172a', fontSize: '11.5px', fontWeight: 900, padding: '2px 9px', borderRadius: '999px' }}>
+                    {filteredRows.length} Accounts
+                  </span>
+                </div>
+                <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '3px' }}>
+                  Click any customer row to open full daily delivery calendar &amp; payment history
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    type="text"
+                    placeholder="Search name or code..."
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    style={{
+                      padding: '8px 30px 8px 12px',
+                      borderRadius: '9px',
+                      border: '1px solid #334155',
+                      background: '#0f172a',
+                      color: '#f8fafc',
+                      minWidth: '195px',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      outline: 'none'
+                    }}
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontWeight: 900, fontSize: '13px' }}
+                    >
+                      &#10005;
+                    </button>
+                  )}
+                </div>
+
+                {[
+                  { id: 'ALL', label: 'All', activeBg: '#f2c811', activeFg: '#0f172a' },
+                  { id: 'VENNAPUSA', label: 'Vennapusa', activeBg: '#f59e0b', activeFg: '#0f172a' },
+                  { id: 'DUE', label: 'Pending Due', activeBg: '#ef4444', activeFg: '#ffffff' },
+                  { id: 'PAID', label: 'Settled / Adv', activeBg: '#16a34a', activeFg: '#ffffff' }
+                ].map(f => {
+                  const isOn = dueFilter === f.id
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setDueFilter(f.id)}
+                      style={{
+                        padding: '7px 12px',
+                        borderRadius: '9px',
+                        border: isOn ? 'none' : '1px solid #334155',
+                        fontWeight: 800,
+                        fontSize: '12px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        background: isOn ? f.activeBg : 'rgba(255,255,255,0.06)',
+                        color: isOn ? f.activeFg : '#e2e8f0'
+                      }}
+                    >
+                      <span>{f.label}</span>
+                      <span style={{
+                        fontSize: '10.5px',
+                        padding: '1px 6px',
+                        borderRadius: '999px',
+                        background: isOn ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.12)',
+                        color: 'inherit'
+                      }}>
+                        {filterCounts[f.id]}
                       </span>
-                    </td>
-                    <td style={{ padding: '10px 12px', fontWeight: 700 }}>{Number(r.MilkQuantity || 0).toFixed(2)} L</td>
-                    <td style={{ padding: '10px 12px', fontWeight: 700, color: (r.VeenaPusaQty > 0 || r.VeenaPusaTotal > 0) ? '#b45309' : '#94a3b8' }}>
-                      {(r.VeenaPusaQty > 0 || r.VeenaPusaTotal > 0) ? `${r.VeenaPusaQty.toFixed(2)} Kg (\u20B9${r.VeenaPusaTotal.toFixed(0)})` : '-'}
-                    </td>
-                    <td style={{ padding: '10px 12px', fontWeight: 700 }}>&#8377;{r.MonthBill.toFixed(2)}</td>
-                    <td style={{ padding: '10px 12px', color: r.OldDue > 0 ? '#b45309' : '#64748b' }}>&#8377;{r.OldDue.toFixed(2)}</td>
-                    <td style={{ padding: '10px 12px', color: '#15803d', fontWeight: 700 }}>&#8377;{r.PaidAmt.toFixed(2)}</td>
-                    <td style={{ padding: '10px 12px', fontWeight: 800, color: r.NetDue > 0.01 ? '#dc2626' : '#15803d' }}>
-                      {r.NetDue > 0.01 ? `\u20B9${r.NetDue.toFixed(2)} DUE` : r.NetDue < -0.01 ? `\u20B9${Math.abs(r.NetDue).toFixed(2)} ADV` : 'NO DUE'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
 
+            {loading ? (
+              <div style={{ padding: '36px', textAlign: 'center', color: '#64748b', fontWeight: 700 }}>Loading Ledger Matrix...</div>
+            ) : filteredRows.length === 0 ? (
+              <div style={{ padding: '40px 20px', textAlign: 'center' }}>
+                <div style={{ fontSize: '15px', fontWeight: 800, color: '#0f172a' }}>No customers match this filter</div>
+                <div style={{ fontSize: '12.5px', color: '#64748b', marginTop: '4px' }}>Try clearing the search box or switching back to All accounts.</div>
+                <button
+                  type="button"
+                  onClick={() => { setSearch(''); setDueFilter('ALL'); setRouteFilter('ALL') }}
+                  style={{ marginTop: '12px', padding: '8px 16px', borderRadius: '8px', border: 'none', background: '#0f172a', color: '#f2c811', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}
+                >
+                  Reset All Filters
+                </button>
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px' }}>
+                  <thead>
+                    <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', color: '#475569', fontSize: '11.5px', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                      <th style={{ padding: '12px 14px', textAlign: 'left', fontWeight: 800 }}>Customer</th>
+                      <th style={{ padding: '12px 10px', textAlign: 'center', fontWeight: 800 }}>Route</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>Milk Volume</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>Vennapusa</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>Month Bill</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>Old Due</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>Paid</th>
+                      <th style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 800 }}>Net Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredRows.map((r, idx) => {
+                      const mQty = Number(r.MilkQuantity || 0)
+                      const barPct = Math.min(100, Math.round((mQty / maxRowMilk) * 100))
+                      const hasVp = r.VeenaPusaQty > 0 || r.VeenaPusaTotal > 0
+                      const isDue = r.NetDue > 0.01
+                      const isAdv = r.NetDue < -0.01
+                      return (
+                        <tr
+                          key={r.CustomerID}
+                          onClick={() => setSelectedCustomer(r.FullCust)}
+                          style={{
+                            borderBottom: '1px solid #f1f5f9',
+                            background: idx % 2 === 0 ? '#ffffff' : '#fafbfc',
+                            cursor: 'pointer',
+                            transition: 'background 0.15s'
+                          }}
+                          onMouseEnter={e => { e.currentTarget.style.background = '#eff6ff' }}
+                          onMouseLeave={e => { e.currentTarget.style.background = idx % 2 === 0 ? '#ffffff' : '#fafbfc' }}
+                        >
+                          <td style={{ padding: '11px 14px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                              <span style={{
+                                fontSize: '11px',
+                                fontWeight: 800,
+                                color: '#475569',
+                                background: '#f1f5f9',
+                                border: '1px solid #e2e8f0',
+                                padding: '3px 7px',
+                                borderRadius: '6px',
+                                fontFamily: 'monospace'
+                              }}>
+                                {r.CustomerCode}
+                              </span>
+                              <div>
+                                <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '13.5px' }}>{r.CustomerName}</div>
+                                {r.FullCust?.ReferenceName && (
+                                  <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>{r.FullCust.ReferenceName}</div>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+
+                          <td style={{ padding: '11px 10px', textAlign: 'center' }}>
+                            <span style={{
+                              fontSize: '11px',
+                              fontWeight: 800,
+                              padding: '3px 9px',
+                              borderRadius: '999px',
+                              background: r.Shift === 'EVENING' ? '#eef2ff' : r.Shift === 'BOTH' ? '#dcfce7' : '#fef3c7',
+                              color: r.Shift === 'EVENING' ? '#3730a3' : r.Shift === 'BOTH' ? '#15803d' : '#b45309'
+                            }}>
+                              {r.Shift === 'EVENING' ? 'PM' : r.Shift === 'BOTH' ? 'AM+PM' : 'AM'}
+                            </span>
+                          </td>
+
+                          <td style={{ padding: '11px 14px', textAlign: 'right' }}>
+                            <div style={{ fontWeight: 800, color: '#0369a1' }}>{mQty.toFixed(2)} L</div>
+                            <div style={{ width: '68px', height: '4px', background: '#e2e8f0', borderRadius: '99px', marginLeft: 'auto', marginTop: '4px', overflow: 'hidden' }}>
+                              <div style={{ width: `${barPct}%`, height: '100%', background: '#0284c7', borderRadius: '99px' }} />
+                            </div>
+                          </td>
+
+                          <td style={{ padding: '11px 14px', textAlign: 'right' }}>
+                            {hasVp ? (
+                              <span style={{ display: 'inline-block', background: '#fffbeb', border: '1px solid #fde68a', color: '#b45309', fontWeight: 800, fontSize: '12px', padding: '3px 8px', borderRadius: '7px' }}>
+                                {r.VeenaPusaQty.toFixed(2)} Kg &bull; &#8377;{r.VeenaPusaTotal.toFixed(0)}
+                              </span>
+                            ) : (
+                              <span style={{ color: '#cbd5e1', fontWeight: 700 }}>&mdash;</span>
+                            )}
+                          </td>
+
+                          <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 800, color: '#0f172a' }}>
+                            &#8377;{r.MonthBill.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                          </td>
+
+                          <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 700, color: r.OldDue > 0 ? '#b45309' : '#94a3b8' }}>
+                            &#8377;{r.OldDue.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                          </td>
+
+                          <td style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 800, color: r.PaidAmt > 0 ? '#15803d' : '#94a3b8' }}>
+                            &#8377;{r.PaidAmt.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                          </td>
+
+                          <td style={{ padding: '11px 16px', textAlign: 'right' }}>
+                            <span style={{
+                              display: 'inline-block',
+                              padding: '4px 10px',
+                              borderRadius: '999px',
+                              fontSize: '12px',
+                              fontWeight: 900,
+                              background: isDue ? '#fef2f2' : isAdv ? '#eff6ff' : '#f0fdf4',
+                              color: isDue ? '#dc2626' : isAdv ? '#1d4ed8' : '#15803d',
+                              border: `1px solid ${isDue ? '#fecaca' : isAdv ? '#bfdbfe' : '#bbf7d0'}`
+                            }}>
+                              {isDue
+                                ? `\u20B9${r.NetDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })} DUE`
+                                : isAdv
+                                  ? `\u20B9${Math.abs(r.NetDue).toLocaleString('en-IN', { maximumFractionDigits: 0 })} ADV`
+                                  : 'SETTLED'}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr style={{ background: '#0f172a', color: '#ffffff', fontWeight: 900, fontSize: '13.5px' }}>
+                      <td colSpan={2} style={{ padding: '13px 14px' }}>
+                        TOTAL ({filteredRows.length} Accounts)
+                      </td>
+                      <td style={{ padding: '13px 14px', textAlign: 'right', color: '#38bdf8' }}>
+                        {totals.litres.toFixed(2)} L
+                      </td>
+                      <td style={{ padding: '13px 14px', textAlign: 'right', color: '#fbbf24' }}>
+                        {totals.vpQty.toFixed(2)} Kg (&bull; &#8377;{totals.vpTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })})
+                      </td>
+                      <td style={{ padding: '13px 14px', textAlign: 'right' }}>
+                        &#8377;{totals.monthBill.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td style={{ padding: '13px 14px', textAlign: 'right', color: '#fcd34d' }}>
+                        &#8377;{totals.oldDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td style={{ padding: '13px 14px', textAlign: 'right', color: '#4ade80' }}>
+                        &#8377;{totals.paid.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </td>
+                      <td style={{ padding: '13px 16px', textAlign: 'right', color: '#f87171' }}>
+                        &#8377;{totals.netDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })} DUE
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+        )
+      })()}
       {selectedCustomer && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.58)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
           <div style={{ background: '#fff', borderRadius: '16px', maxWidth: '880px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '20px' }}>
