@@ -117,23 +117,24 @@ export async function createTeluguMonthlyReportPreview({
   totalAmountDue = 0,
   customNotes = ''
 }) {
-  const [response, custRes] = await Promise.all([
+  const [response, ledgerRes] = await Promise.all([
     fetch(`${API_URL}/customers/${customerId}/delivery-calendar/${year}/${month}`),
-    fetch(`${API_URL}/customers/${customerId}`).catch(() => null)
+    fetch(`${API_URL}/customers/${customerId}/ledger`).catch(() => null)
   ])
   const vpDateMap = {}
-  if (custRes && custRes.ok) {
-    const cData = await custRes.json().catch(() => ({}))
-    const vpList = cData.VeenaPusaEntries || cData.VennapusaEntries || cData.VeenaPusa || []
-    if (Array.isArray(vpList)) {
-      vpList.forEach(item => {
-        const rawD = String(item.EntryDate || item.Date || item.PurchaseDate || item.CreatedAt || '').slice(0, 10)
-        const amt = Number(item.TotalAmount ?? item.Amount ?? item.Price ?? 0)
-        if (rawD && amt > 0) {
-          vpDateMap[rawD] = (vpDateMap[rawD] || 0) + amt
-        }
-      })
-    }
+  if (ledgerRes && ledgerRes.ok) {
+    const lData = await ledgerRes.json().catch(() => ({}))
+    const txs = Array.isArray(lData.Transactions) ? lData.Transactions : []
+    txs.forEach(tx => {
+      const cat = String(tx.AccountType || '').replace(/\s+/g, '').toLowerCase()
+      const desc = String(tx.Description || '').toLowerCase()
+      const isVpDebit = (cat === 'veenapusa' || desc.includes('veena pusa')) && tx.TransactionType === 'Bill' && !desc.includes('bill for')
+      const rawD = String(tx.TransactionDate || '').slice(0, 10)
+      const amt = Number(tx.DebitAmount || 0)
+      if (isVpDebit && rawD && amt > 0) {
+        vpDateMap[rawD] = (vpDateMap[rawD] || 0) + amt
+      }
+    })
   }
 
   if (!response.ok) {
@@ -268,7 +269,7 @@ export async function createTeluguMonthlyReportPreview({
         : 0
     const totalDayQty = mQty + eQty
 
-    const vpDayAmt = Number(dayObj?.VeenaPusaAmount || dayObj?.VennapusaAmount || vpDateMap[dateStr] || 0)
+    const vpDayAmt = Number(dayObj?.Morning?.VeenaPusaAmount || 0) + Number(dayObj?.Evening?.VeenaPusaAmount || 0) + Number(vpDateMap[dateStr] || 0)
     if (vpDayAmt > 0) {
       drawSoilPot(ctx, cx + colWidth - 22, cy + 19, 0.72)
       ctx.fillStyle = '#c2410c'

@@ -1325,9 +1325,9 @@ def describe_audit_action(method: str, path: str, body: dict):
     if path.endswith("/delivery-month-bulk"):
         return "Daily Delivery", f"Bulk month grid update ({body.get('Session', '')}) for Customer ID #{path.split('/')[-2]}"
     if path == "/addons/veenapusa":
-        return "Add-on Bill", f"Added Veena Pusa bill Ã¢â€šÂ¹{body.get('Amount', 0)} for Customer ID #{body.get('CustomerID')}"
+        return "Add-on Bill", f"Added Veena Pusa bill \u20b9{body.get('Amount', 0)} for Customer ID #{body.get('CustomerID')}"
     if path == "/payments":
-        return "Payments", f"Recorded Ã¢â€šÂ¹{body.get('TotalAmount', 0)} ({body.get('PaymentMode', 'Cash')}) for Customer ID #{body.get('CustomerID')}"
+        return "Payments", f"Recorded \u20b9{body.get('TotalAmount', 0)} ({body.get('PaymentMode', 'Cash')}) for Customer ID #{body.get('CustomerID')}"
     if path.startswith("/billing/generate-all/"):
         parts = path.split("/")
         return "Monthly Bills", f"Generated all bills for {parts[-1]}/{parts[-2]}"
