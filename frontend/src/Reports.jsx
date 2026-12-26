@@ -603,13 +603,7 @@ export default function Reports({ onNavigate }) {
               </select>
 
 
-              <button
-                type="button"
-                onClick={handleExportCSV}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 text-white text-xs font-semibold transition"
-              >
-                Export CSV
-              </button>
+
             </div>
           </div>
         </div>
@@ -1133,6 +1127,13 @@ export default function Reports({ onNavigate }) {
                   </span>
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={handleExportCSV}
+                className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition shadow-xs"
+              >
+                Export CSV
+              </button>
             </div>
           </div>
 
