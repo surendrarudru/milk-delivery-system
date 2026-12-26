@@ -49,7 +49,7 @@ export default function AuditLog({ currentUser }) {
         setCustMap(map)
       }
     } catch (e) {
-      setError(e.message)
+      setError(String(e.message || "").replace(/\u00C3\u00A2\u201A\u00AC\u0161\u00C2\u00B9|\u00E2\u201A\u00B9/g, "\u20B9"))
     } finally {
       setLoading(false)
     }
@@ -67,7 +67,7 @@ export default function AuditLog({ currentUser }) {
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) return setMsg(data.detail || 'Failed to save access PIN')
-    setMsg(data.message || 'Access PIN saved successfully!')
+    setMsg(String(data.message || "").replace(/\u00C3\u00A2\u201A\u00AC\u0161\u00C2\u00B9|\u00E2\u201A\u00B9/g, "\u20B9") || 'Access PIN saved successfully!')
     setUserForm({ username: '', full_name: '', role: 'User', pin: '' })
     loadAll()
   }
@@ -80,7 +80,7 @@ export default function AuditLog({ currentUser }) {
   function buildDetailChips(row) {
     if (!row?.Details) return []
     try {
-      const d = JSON.parse(row.Details)
+      const d = JSON.parse(String(row.Details || "").replace(/\u00C3\u00A2\u201A\u00AC\u0161\u00C2\u00B9|\u00E2\u201A\u00B9/g, "\u20B9"))
       if (!d || typeof d !== 'object') return []
       const chips = []
 
@@ -126,7 +126,7 @@ export default function AuditLog({ currentUser }) {
         r.ActorRole,
         r.ActionType,
         r.ModuleName,
-        formatSummary(r.Summary),
+        formatSummary(String(r.Summary || "").replace(/\u00C3\u00A2\u201A\u00AC\u0161\u00C2\u00B9|\u00E2\u201A\u00B9/g, "\u20B9")),
         buildDetailChips(r).join(' | ')
       ])
     })
@@ -145,7 +145,7 @@ export default function AuditLog({ currentUser }) {
     return logs.filter(l => {
       if (moduleFilter !== 'All' && l.ModuleName !== moduleFilter) return false
       if (roleFilter !== 'All' && l.ActorRole !== roleFilter) return false
-      const pretty = formatSummary(l.Summary)
+      const pretty = formatSummary(String(l.Summary || "").replace(/\u00C3\u00A2\u201A\u00AC\u0161\u00C2\u00B9|\u00E2\u201A\u00B9/g, "\u20B9"))
       const detailText = buildDetailChips(l).join(' ')
       const q = search.toLowerCase().trim()
       return !q || [l.ActorRole, l.ModuleName, pretty, detailText, l.CreatedAt].some(v => (v || '').toLowerCase().includes(q))
@@ -154,9 +154,9 @@ export default function AuditLog({ currentUser }) {
 
   return (
     <div style={{ display: 'grid', gap: '18px' }}>
-      <div style={{ background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)', color: '#fff', padding: '16px 20px', borderRadius: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', boxShadow: '0 4px 14px rgba(15,76,46,0.16)' }}>
+      <div style={{ background: "linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)", borderBottom: "4px solid #f2c811", color: '#fff', padding: '16px 20px', borderRadius: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', boxShadow: '0 4px 14px rgba(15,76,46,0.16)' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '20px', letterSpacing: '-0.2px' }}> Security & Activity Audit Log</h2>
+          <h2 style={{ color: "#ffffff", margin: 0 }}> Security & Activity Audit Log</h2>
           <p style={{ margin: '5px 0 0', fontSize: '13px', color: '#ccfbf1' }}>
             Complete system accountability  tracks user role, IST timestamp, module, and detailed field-level changes
           </p>
@@ -253,7 +253,7 @@ export default function AuditLog({ currentUser }) {
                   </td>
                   <td style={{ padding: '13px 16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                      <span style={{ color: '#0f172a', fontWeight: 700 }}>{formatSummary(row.Summary)}</span>
+                      <span style={{ color: '#0f172a', fontWeight: 700 }}>{formatSummary(String(row.Summary || "").replace(/\u00C3\u00A2\u201A\u00AC\u0161\u00C2\u00B9|\u00E2\u201A\u00B9/g, "\u20B9"))}</span>
                       <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 7px', borderRadius: '5px', background: '#f1f5f9', color: '#475569' }}>
                         {row.ActionType}
                       </span>
@@ -267,14 +267,14 @@ export default function AuditLog({ currentUser }) {
                         ))}
                       </div>
                     )}
-                    {row.Details && (
+                    {String(row.Details || "").replace(/\u00C3\u00A2\u201A\u00AC\u0161\u00C2\u00B9|\u00E2\u201A\u00B9/g, "\u20B9") && (
                       <div style={{ marginTop: '6px' }}>
                         <button type="button" onClick={() => setExpandedId(isExpanded ? null : row.LogID)} style={{ background: 'none', border: 'none', padding: 0, color: '#0f766e', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>
                           {isExpanded ? 'Hide Raw Payload' : 'View Raw Payload'}
                         </button>
                         {isExpanded && (
                           <pre style={{ marginTop: '6px', padding: '8px 10px', background: '#0f172a', color: '#e2e8f0', borderRadius: '8px', fontSize: '11px', overflowX: 'auto', maxWidth: '520px' }}>
-                            {row.Details}
+                            {String(row.Details || "").replace(/\u00C3\u00A2\u201A\u00AC\u0161\u00C2\u00B9|\u00E2\u201A\u00B9/g, "\u20B9")}
                           </pre>
                         )}
                       </div>
