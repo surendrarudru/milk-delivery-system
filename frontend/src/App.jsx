@@ -321,7 +321,7 @@ export default function App() {
                         }}
                       />
                     ))}
-                  </div> setLoginForm({ ...loginForm, pin: e.target.value })} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '16px', letterSpacing: '3px' }} />
+                  </div>
                 </div>
                 <button type="submit" disabled={loggingIn} style={{ marginTop: '4px', padding: '12px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 800, fontSize: '14.5px', cursor: 'pointer' }}>
                   {loggingIn ? 'Verifying...' : 'Unlock Workspace →'}
