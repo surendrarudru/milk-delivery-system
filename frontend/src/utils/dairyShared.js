@@ -1,8 +1,34 @@
 export const API_URL =
   import.meta.env.VITE_API_URL ||
   (typeof window !== "undefined" && window.location.hostname !== "localhost"
-    ? "https://onrender.com"
+    ? "https://milk-delivery-api-bn26.onrender.com"
     : "http://127.0.0.1:8000");
+
+export const TELUGU_MONTHS = [
+  "జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్",
+  "జూలై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్"
+];
+
+export const safeStorage = {
+  get(key, fallback = null) {
+    try {
+      const v = window.localStorage.getItem(key);
+      return v === null ? fallback : v;
+    } catch {
+      return fallback;
+    }
+  },
+  set(key, val) {
+    try {
+      window.localStorage.setItem(key, String(val));
+    } catch {}
+  },
+  remove(key) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {}
+  }
+};
 
 export function getTodayStr() {
   const now = new Date();
@@ -33,8 +59,7 @@ export function sanitizePhone(phone) {
 export function openWhatsAppMessage(phone, message) {
   const clean = sanitizePhone(phone);
   if (!clean) return false;
-  const waHost = "https://wa.me";
-  const url = waHost + clean + "?text=" + encodeURIComponent(message || "");
+  const url = "https://wa.me/" + clean + "?text=" + encodeURIComponent(message || "");
   window.open(url, "_blank", "noopener,noreferrer");
   return true;
 }
