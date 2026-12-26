@@ -1,22 +1,26 @@
-from sqlalchemy.pool import NullPool
 import os
 from sqlalchemy import create_engine
-from sqlalchemy.engine import URL
+from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.pool import NullPool
 
-if os.getenv("RENDER") or os.getenv("DATABASE_URL"):
-    pg_url = URL.create(
-        drivername="postgresql+psycopg2",
-        username="postgres.ypepebjequwuotrpaalk",
-        password=os.getenv("DB_PASSWORD", ""),
-        host="aws-0-ap-south-1" + ".pooler." + "supabase.com",
-        port=6543,
-        database="postgres",
-        query={"sslmode": "require"},
-    )
-    engine = create_engine(pg_url, poolclass=NullPool, pool_pre_ping=True, pool_recycle=300)
+db_url = os.getenv("DATABASE_URL", "").strip()
+if db_url.startswith("postgres://"):
+    db_url = db_url.replace("postgres://", "postgresql://", 1)
+
+if db_url:
+    if "sslmode=" not in db_url:
+        db_url += ("&" if "?" in db_url else "?") + "sslmode=require"
+    engine = create_engine(db_url, poolclass=NullPool, pool_pre_ping=True)
 else:
-    SQL_SERVER_URL = (
-        "mssql+pyodbc://localhost\\SQLEXPRESS/MilkDeliveryDB"
-        "?driver=ODBC+Driver+17+for+SQL+Server&trusted_connection=yes"
-    )
-    engine = create_engine(SQL_SERVER_URL)
+    LOCAL_URL = "mssql+pyodbc://@localhost\\SQLEXPRESS/MilkDeliveryDB?driver=ODBC+Driver+17+for+SQL+Server&trusted_connection=yes"
+    engine = create_engine(LOCAL_URL, pool_pre_ping=True)
+
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
