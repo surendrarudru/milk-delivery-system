@@ -48,7 +48,7 @@ export function openWhatsAppMessage(phone, message) {
   const digits = String(phone || "").replace(/\D/g, "");
   const clean = digits.length === 10 ? "91" + digits : digits;
   if (!clean) return false;
-  const url = `https://wa.me{clean}?text=${encodeURIComponent(message || "")}`;
+  const url = `https://wa.me/${clean}?text=${encodeURIComponent(message || "")}`;
   const win = window.open(url, "_blank", "noopener,noreferrer");
   return Boolean(win);
 }
