@@ -354,130 +354,253 @@ export default function MonthlyBilling() {
     }
   }
   return (
-    <div style={{ width: '100%' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px', background: '#fff', padding: '16px 20px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
-        <div>
-          <h2 style={{ margin: 0 }}>Customer-wise Monthly Bills — {teMonthLabel}</h2>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>
-            Report Date: <strong>{formatGenDate(rows.find(r => r.Bill?.GeneratedAt)?.Bill?.GeneratedAt)}</strong> • Preview Telugu bill card or share on WhatsApp
-          </p>
+    <div className="min-h-screen bg-slate-100 text-slate-800 pb-24 font-sans">
+      <div className="max-w-7xl mx-auto px-2 sm:px-4 pt-2 space-y-4">
+        {/* 1. EXECUTIVE NAVY + GOLD HEADER & SLICERS */}
+        <div
+          className="rounded-xl shadow-md px-5 py-4 text-white border-b-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
+          style={{
+            background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)',
+            borderBottomColor: '#f2c811'
+          }}
+        >
+          <div>
+            <div className="text-xs font-medium text-sky-200">
+              Report Date: <strong className="text-white">{formatGenDate(rows.find(r => r.Bill?.GeneratedAt)?.Bill?.GeneratedAt)}</strong> &bull; Preview Telugu bill card or share on WhatsApp
+            </div>
+            <h2 style={{ color: '#ffffff', margin: '2px 0 0' }} className="text-lg sm:text-xl font-bold tracking-tight">
+              Customer-wise Monthly Bills &mdash; {teMonthLabel}
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={month}
+              onChange={e => setMonth(Number(e.target.value))}
+              className="bg-slate-900/75 border border-white/15 text-white text-xs font-bold rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#f2c811]"
+            >
+              {TE_MONTHS.map((m, i) => (
+                <option key={i + 1} value={i + 1}>{m}</option>
+              ))}
+            </select>
+
+            <select
+              value={year}
+              onChange={e => setYear(Number(e.target.value))}
+              className="bg-slate-900/75 border border-white/15 text-white text-xs font-bold rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#f2c811]"
+            >
+              {yearList.map(y => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => generateBill(null)}
+              disabled={working || loading}
+              className="px-3.5 py-2 rounded-lg bg-[#f2c811] hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-sm cursor-pointer transition"
+            >
+              {'\u{1F504}'} Update / Generate All Bills
+            </button>
+
+            <button
+              type="button"
+              onClick={() => finalizeBill(null)}
+              disabled={working || loading}
+              className="px-3.5 py-2 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-white/20 text-white font-extrabold text-xs shadow-sm cursor-pointer transition"
+            >
+              {'\u{1F512}'} Finalize All Bills
+            </button>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <select value={month} onChange={e => setMonth(Number(e.target.value))} style={{ padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontWeight: 600 }}>
-            {TE_MONTHS.map((m, i) => (
-              <option key={i + 1} value={i + 1}>{m}</option>
-            ))}
-          </select>
+        {msg && (
+          <div
+            className={`px-4 py-3 rounded-xl text-xs font-extrabold border ${
+              msgError
+                ? 'bg-rose-50 border-rose-200 text-rose-700'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            }`}
+          >
+            {msg}
+          </div>
+        )}
 
-          <select value={year} onChange={e => setYear(Number(e.target.value))} style={{ padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontWeight: 600 }}>
-            {yearList.map(y => (
-              <option key={y} value={y}>{y}</option>
-            ))}
-          </select>
-
-          <button type="button" onClick={() => generateBill(null)} disabled={working || loading} style={{ padding: '10px 16px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
-            🔄 Update / Generate All Bills
-          </button>
-
-          <button type="button" onClick={() => finalizeBill(null)} disabled={working || loading} style={{ padding: '10px 16px', background: '#1e3a8a', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
-            🔒 Finalize All Bills
-          </button>
-        </div>
-      </div>
-
-      {msg && (
-        <div style={{ padding: '12px 16px', background: msgError ? '#fee2e2' : '#dcfce7', color: msgError ? '#b91c1c' : '#15803d', borderRadius: '10px', marginBottom: '14px', fontWeight: 600 }}>
-          {msg}
-        </div>
-      )}
-
-      <div style={{ background: '#fff', borderRadius: '14px', border: '1px solid #e2e8f0', overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-          <thead>
-            <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-              <th style={{ padding: '12px' }}>Customer</th>
-              <th style={{ padding: '12px' }}>Milk Amt</th>
-              <th style={{ padding: '12px' }}>Veena Pusa</th>
-              <th style={{ padding: '12px' }}>Total Due</th>
-              <th style={{ padding: '12px' }}>Status</th>
-              <th style={{ padding: '12px' }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading && (
-              <tr>
-                <td colSpan="6" style={{ padding: '20px', textAlign: 'center' }}>Loading bills...</td>
+        {/* 2. EXECUTIVE BILLS TABLE */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-x-auto">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
+            <thead>
+              <tr className="bg-slate-900 text-white border-b-2 border-[#f2c811]">
+                <th className="px-4 py-3 font-extrabold">Customer</th>
+                <th className="px-4 py-3 font-extrabold">Milk Amt</th>
+                <th className="px-4 py-3 font-extrabold">Veena Pusa</th>
+                <th className="px-4 py-3 font-extrabold">Total Due</th>
+                <th className="px-4 py-3 font-extrabold">Status</th>
+                <th className="px-4 py-3 font-extrabold">Actions</th>
               </tr>
-            )}
-            {!loading && rows.map(c => {
-              const b = c.Bill
-              const isFinal = b?.BillStatus === 'Finalized'
-              return (
-                <tr key={c.CustomerID} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '12px' }}>
-                    <strong>{c.CustomerName}</strong>
-                    <div style={{ fontSize: '12px', color: '#64748b' }}>{c.CustomerCode}</div>
-                  </td>
-                  <td style={{ padding: '12px' }}>₹{Number(b?.MilkTotal ?? 0).toFixed(2)}</td>
-                  <td style={{ padding: '12px' }}>₹{Number(b?.VeenaPusaTotal ?? 0).toFixed(2)}</td>
-                  <td style={{ padding: '12px', fontWeight: 700, color: '#0f4c2e' }}>₹{calcNetBillDue(b).toFixed(2)}</td>
-                  <td style={{ padding: '12px' }}>
-                    <span style={{ padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: 700, background: isFinal ? '#dcfce7' : b ? '#fef3c7' : '#f1f5f9', color: isFinal ? '#15803d' : b ? '#b45309' : '#64748b' }}>
-                      {b ? b.BillStatus : 'Not Generated'}
-                    </span>
-                  </td>
-                  <td style={{ padding: '12px' }}>
-                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      {!b && (
-                        <button type="button" onClick={() => generateBill(c.CustomerID)} disabled={working} style={{ padding: '6px 10px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
-                          Generate
-                        </button>
-                      )}
-                      {b && !isFinal && (
-                        <button type="button" onClick={() => finalizeBill(b.BillID)} disabled={working} style={{ padding: '6px 10px', background: '#1d4ed8', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
-                          Finalize
-                        </button>
-                      )}
-                      {b && (
-                        <>
-                          <button type="button" onClick={() => openPreview(c, b)} style={{ padding: '6px 10px', background: '#475569', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
-                            🖼️ Telugu Bill Preview
-                          </button>
-                          <button type="button" onClick={() => downloadAndShare(c, b)} style={{ padding: '6px 10px', background: '#15803d', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
-                            💬 WhatsApp
-                          </button>
-                        </>
-                      )}
-                    </div>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading && (
+                <tr>
+                  <td colSpan="6" className="p-6 text-center text-slate-500 font-semibold">
+                    Loading bills...
                   </td>
                 </tr>
-              )
-            })}
-          </tbody>
-        </table>
+              )}
+              {!loading &&
+                rows.map(c => {
+                  const b = c.Bill
+                  const isFinal = b?.BillStatus === 'Finalized'
+                  const vpVal = Number(b?.VeenaPusaTotal ?? 0)
+                  return (
+                    <tr key={c.CustomerID} className="hover:bg-slate-50/80 transition">
+                      <td className="px-4 py-3">
+                        <strong className="text-slate-900">{c.CustomerName}</strong>
+                        <div className="text-[11px] font-mono text-slate-500">{c.CustomerCode}</div>
+                      </td>
+                      <td className="px-4 py-3 font-semibold text-slate-700">
+                        {'\u20B9'}{Number(b?.MilkTotal ?? 0).toFixed(2)}
+                      </td>
+                      <td className={`px-4 py-3 font-semibold ${vpVal > 0 ? 'text-orange-700 font-extrabold' : 'text-slate-600'}`}>
+                        {'\u20B9'}{vpVal.toFixed(2)}
+                      </td>
+                      <td className="px-4 py-3 font-extrabold text-[#0b4a8c]">
+                        {'\u20B9'}{calcNetBillDue(b).toFixed(2)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold ${
+                            isFinal
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : b
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {b ? b.BillStatus : 'Not Generated'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex gap-1.5 flex-wrap">
+                          {!b && (
+                            <button
+                              type="button"
+                              onClick={() => generateBill(c.CustomerID)}
+                              disabled={working}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#0b4a8c] hover:bg-slate-900 text-white text-xs font-extrabold cursor-pointer transition"
+                            >
+                              Generate
+                            </button>
+                          )}
+                          {b && !isFinal && (
+                            <button
+                              type="button"
+                              onClick={() => finalizeBill(b.BillID)}
+                              disabled={working}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#0b4a8c] hover:bg-slate-900 text-white text-xs font-extrabold cursor-pointer transition"
+                            >
+                              Finalize
+                            </button>
+                          )}
+                          {b && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openPreview(c, b)}
+                                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer transition"
+                              >
+                                {'\u{1F5BC}\uFE0F'} Telugu Bill Preview
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => downloadAndShare(c, b)}
+                                className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold cursor-pointer transition"
+                              >
+                                {'\u{1F4AC}'} WhatsApp
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
+      {/* 3. TELUGU BILL PREVIEW MODAL (Above bottom nav bar with full visible action buttons) */}
       {preview && (
-        <div className="customer-modal-overlay" onClick={() => setPreview(null)}>
-          <div className="customer-modal" style={{ maxWidth: '520px' }} onClick={e => e.stopPropagation()}>
-            <div className="customer-modal-header">
-              <h2>{preview.cust.CustomerName} — {teMonthLabel} బిల్లు ప్రివ్యూ</h2>
-              <button type="button" onClick={() => setPreview(null)}>✕</button>
-            </div>
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-              <input type="text" value={customNotes} onChange={e => setCustomNotes(e.target.value)} placeholder="గమనిక (Notes) తెలుగులో లేదా ఇంగ్లీష్‌లో రాయండి..." style={{ flex: 1, padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
-              <button type="button" onClick={async () => setPreview({ ...preview, ...(await buildBillCanvas(preview.cust, preview.bill, customNotes)) })} style={{ padding: '8px 14px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
-                Update Note
+        <div
+          style={{ zIndex: 9999 }}
+          className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"
+          onClick={() => setPreview(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200"
+            onClick={e => e.stopPropagation()}
+          >
+            <div
+              className="px-4 py-3 text-white flex items-center justify-between border-b-4 shrink-0"
+              style={{
+                background: 'linear-gradient(135deg, #0f172a 0%, #0b4a8c 100%)',
+                borderBottomColor: '#f2c811'
+              }}
+            >
+              <h2 style={{ color: '#fff', margin: 0 }} className="text-sm sm:text-base font-extrabold">
+                {preview.cust.CustomerName} &mdash; {teMonthLabel} {'\u0C2C\u0C3F\u0C32\u0C4D\u0C32\u0C41 \u0C2A\u0C4D\u0C30\u0C3F\u0C35\u0C4D\u0C2F\u0C42'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPreview(null)}
+                className="px-2.5 py-1 rounded-lg bg-slate-900/75 text-[#f2c811] text-xs font-extrabold cursor-pointer"
+              >
+                {'\u2715'}
               </button>
             </div>
-            <img src={preview.dataUrl} alt="Telugu Bill" style={{ width: '100%', borderRadius: '10px', border: '1px solid #cbd5e1', marginBottom: '12px' }} />
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => downloadAndShare(preview.cust, preview.bill, false, preview)} style={{ padding: '10px 16px', background: '#d97706', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
-                📥 Download PNG & Copy
+
+            <div className="p-3.5 overflow-y-auto space-y-3 flex-1">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={customNotes}
+                  onChange={e => setCustomNotes(e.target.value)}
+                  placeholder={'\u0C17\u0C2E\u0C28\u0C3F\u0C15 (Notes) \u0C24\u0C46\u0C32\u0C41\u0C17\u0C41\u0C32\u0C4B \u0C32\u0C47\u0C26\u0C3E \u0C07\u0C02\u0C17\u0C4D\u0C32\u0C40\u0C37\u0C4D\u200C\u0C32\u0C4B \u0C30\u0C3E\u0C2F\u0C02\u0C21\u0C3F...'}
+                  className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0b4a8c]"
+                />
+                <button
+                  type="button"
+                  onClick={async () =>
+                    setPreview({ ...preview, ...(await buildBillCanvas(preview.cust, preview.bill, customNotes)) })
+                  }
+                  className="px-3.5 py-2 rounded-lg bg-[#0b4a8c] hover:bg-slate-900 text-white font-extrabold text-xs cursor-pointer transition shrink-0"
+                >
+                  Update Note
+                </button>
+              </div>
+
+              <img
+                src={preview.dataUrl}
+                alt="Telugu Bill"
+                className="w-full rounded-xl border border-slate-300 block"
+              />
+            </div>
+
+            <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 flex-wrap shrink-0">
+              <button
+                type="button"
+                onClick={() => downloadAndShare(preview.cust, preview.bill, false, preview)}
+                className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs cursor-pointer transition shadow-xs"
+              >
+                {'\u{1F4E5}'} Download PNG &amp; Copy
               </button>
-              <button type="button" onClick={() => downloadAndShare(preview.cust, preview.bill, true, preview)} style={{ padding: '10px 16px', background: '#15803d', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
-                💬 Copy Image & Send WhatsApp
+              <button
+                type="button"
+                onClick={() => downloadAndShare(preview.cust, preview.bill, true, preview)}
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs cursor-pointer transition shadow-xs"
+              >
+                {'\u{1F4AC}'} Copy Image &amp; Send WhatsApp
               </button>
             </div>
           </div>
