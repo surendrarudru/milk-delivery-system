@@ -797,9 +797,10 @@ def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
         bid = ex.bill_id
         conn.execute(text("DELETE FROM ledger_entries WHERE customer_id = :cid AND reference_id = :bid AND entry_type = 'DEBIT' AND category IN ('Milk', 'VeenaPusa')"), {"cid": customer_id, "bid": bid})
         bals = get_customer_ledger_balances(conn, customer_id)
+        curr_vp_addon = Decimal(str(conn.execute(text("SELECT COALESCE(SUM(amount), 0) FROM ledger_entries WHERE customer_id = :cid AND category = 'VeenaPusa' AND entry_type = 'DEBIT' AND reference_id IS NULL AND entry_date >= :sd AND entry_date < :ed"), {"cid": customer_id, "sd": sd, "ed": ed}).scalar() or 0))
         po = bals["OpeningBalance"]
         pm = bals["Milk"]
-        pv = bals["VeenaPusa"]
+        pv = bals["VeenaPusa"] - curr_vp_addon
         tot_due = max(Decimal("0"), po + ma + pm + va + pv)
         conn.execute(text("""
             UPDATE monthly_bills
@@ -818,9 +819,10 @@ def _upsert_customer_bill(conn, customer_id: int, year: int, month: int):
             ) VALUES (:cid, :y, :m, :ma, :va, 0, 0, 0, 0, 'Generated') RETURNING bill_id
         """), {"cid": customer_id, "y": year, "m": month, "ma": ma, "va": va}).scalar_one()
         bals = get_customer_ledger_balances(conn, customer_id)
+        curr_vp_addon = Decimal(str(conn.execute(text("SELECT COALESCE(SUM(amount), 0) FROM ledger_entries WHERE customer_id = :cid AND category = 'VeenaPusa' AND entry_type = 'DEBIT' AND reference_id IS NULL AND entry_date >= :sd AND entry_date < :ed"), {"cid": customer_id, "sd": sd, "ed": ed}).scalar() or 0))
         po = bals["OpeningBalance"]
         pm = bals["Milk"]
-        pv = bals["VeenaPusa"]
+        pv = bals["VeenaPusa"] - curr_vp_addon
         tot_due = max(Decimal("0"), po + ma + pm + va + pv)
         conn.execute(text("""
             UPDATE monthly_bills
