@@ -1595,3 +1595,20 @@ def tts_telugu(q: str = Query(..., min_length=1, max_length=500)):
 
 
 
+
+
+@app.post("/bills/fix-veenapusa-double")
+def fix_veenapusa_double():
+    fixed = []
+    with engine.begin() as conn:
+        cids = [r[0] for r in conn.execute(text("""
+            SELECT DISTINCT customer_id FROM ledger_entries
+            WHERE LOWER(REPLACE(COALESCE(category, ''), ' ', '')) = 'veenapusa'
+        """)).fetchall()]
+        for cid in cids:
+            cust = conn.execute(text("SELECT customer_code, customer_name FROM customers WHERE customer_id = :cid"), {"cid": cid}).fetchone()
+            bills = conn.execute(text("SELECT bill_id, bill_year, bill_month FROM monthly_bills WHERE customer_id = :cid ORDER BY bill_year, bill_month"), {"cid": cid}).fetchall()
+            for b in bills:
+                _upsert_customer_bill(conn, cid, b.bill_year, b.bill_month)
+            fixed.append({"CustomerID": cid, "Code": cust.customer_code if cust else "", "Name": cust.customer_name if cust else ""})
+    return {"status": "ok", "fixed_customers": fixed}
